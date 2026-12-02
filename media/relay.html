@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>relay</title><p id="s">loading…</p>
+<script>
+const f = new URLSearchParams(location.search).get('f') || 'ss01.mp4';
+fetch(f).then(r => r.arrayBuffer()).then(buf => {
+  document.getElementById('s').textContent = 'sending ' + buf.byteLength;
+  (window.opener || parent).postMessage({ ssVideo: buf, name: f }, '*', [buf]);
+  document.getElementById('s').textContent = 'sent';
+}).catch(e => document.getElementById('s').textContent = 'error ' + e);
+</script>
