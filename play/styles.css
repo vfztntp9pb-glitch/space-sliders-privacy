@@ -6315,7 +6315,8 @@ input.code-theirs { width: 100%; padding: 12px; border-radius: 12px; border: 1.5
   .lobby-top { grid-template-columns: auto auto 1fr; }
   .lobby-top { pointer-events: none; }
   .lobby-top > * { pointer-events: auto; }
-  body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display: inline-flex; }
+  /* (CrazyGames keeps the progress in the player's own CrazyGames account: no code needed there) */
+  body:not([data-portal="ios"]):not([data-portal="android"]):not([data-portal="crazygames"]) .lobby-code { display: inline-flex; }
   .lobby-top #settingsBtn { order: 1; }
   .lobby-top .lobby-code { order: 2; grid-column: 1 / -1; font-size: clamp(0.9rem, 2dvh, 1.2rem); padding: 10px 18px; }
   .lobby-code svg { width: 1.3em; height: 1.3em; }
