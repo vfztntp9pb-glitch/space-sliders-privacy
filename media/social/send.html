@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>send</title><body style="background:#111;color:#fff;font:16px sans-serif">sending…<script>
+fetch('post-itch-en.jpg',{cache:'no-store'}).then(r=>r.arrayBuffer()).then(buf=>{
+  if(!window.opener){document.body.textContent='no opener';return;}
+  window.opener.postMessage({ssPost:buf},'https://www.instagram.com',[buf]);
+  document.body.textContent='sent '+buf.byteLength;
+  setTimeout(()=>window.close(),800);
+});
+</script>
