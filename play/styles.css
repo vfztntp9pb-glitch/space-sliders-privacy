@@ -6020,7 +6020,6 @@ input.code-theirs { width: 100%; padding: 12px; border-radius: 12px; border: 1.5
 .lobby-code { display: none; align-items: center; gap: 8px; padding: 8px 14px; border: 1.5px solid rgba(40, 230, 255, 0.6); border-radius: 999px; background: rgba(6, 3, 26, 0.78); color: #c8fbff; font: 400 0.9rem/1 var(--font-display); letter-spacing: 0.03em; cursor: pointer; box-shadow: 0 0 14px rgba(40, 230, 255, 0.25); }
 .lobby-code svg { width: 20px; height: 20px; }
 .lobby-code:hover { border-color: #28e6ff; color: #fff; }
-body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display: inline-flex; }
 
 /* the console and the dice exist only on a wide screen */
 .console-panel, .dice { display: none; }
@@ -6217,6 +6216,21 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   .stage-bg .bg-pic { background-size: cover; background-position: 50% 0; }
   .stage-bg .bg-fill { display: none; }
   /* the arena keeps its own two-sided HUD in the console's column (the panel is the timed game's and the puzzles') */
+  /* ---- the talks: a stage of their own in the middle (not the whole width), the faces big at its sides,
+     the bubble a readable width between them ---- */
+  .comic { grid-template-columns: min(1400px, 96vw); justify-content: center; padding-bottom: 3dvh; }
+  .comic-face { height: min(64dvh, 680px); bottom: -2dvh; }
+  .comic-face[data-who="unknown"] { height: min(76dvh, 800px); }
+  .comic-face.side-left { left: 0; }
+  .comic-face.side-right { right: 0; }
+  .comic-panel { justify-self: center; width: min(860px, 62vw); min-height: 0; padding: 2.2dvh 2.4vw 2.6dvh; border-radius: 26px; }
+  .comic-panel.from-left::before { left: 12%; }
+  .comic-panel.from-right::before { right: 12%; }
+  .comic-name { font-size: clamp(1.1rem, 2.6dvh, 1.6rem); }
+  .comic-text { font-size: clamp(1.1rem, 2.7dvh, 1.65rem); min-height: 2.8em; }
+  .comic-choices { gap: 14px; }
+  .comic-choices .btn { font-size: clamp(1rem, 2.2dvh, 1.35rem); }
+
   body.arena :is(.console-panel, .dice) { display: none; }
   /* ---- the arena: a duel. The board in the middle, Brūss left of it and the foe right of it,
      facing each other across it; the round and whose turn above, the turn's clock below ---- */
@@ -6301,6 +6315,7 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   .lobby-top { grid-template-columns: auto auto 1fr; }
   .lobby-top { pointer-events: none; }
   .lobby-top > * { pointer-events: auto; }
+  body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display: inline-flex; }
   .lobby-top #settingsBtn { order: 1; }
   .lobby-top .lobby-code { order: 2; grid-column: 1 / -1; font-size: clamp(0.9rem, 2dvh, 1.2rem); padding: 10px 18px; }
   .lobby-code svg { width: 1.3em; height: 1.3em; }
@@ -6347,7 +6362,10 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   .map-svg :is(image, text, .star-digits):not(.map-ship *, .ship-sprite, .ship-flame, .ship-turn *, .villain-marker *, .king-marker *, .raid-ship, .parked-ship, .parked-ship *, .pirate-node *, .map-decor, .map-decor *, .map-giant, .map-galaxy, .map-rift, .light-beam, .trail-thrust) {
     rotate: -90deg; transform-box: fill-box; transform-origin: center;
   }
-  .map-sector-head { rotate: -90deg; scale: 1.5; }
+  .map-sector-head { position: absolute; bottom: 0; left: 12px; rotate: -90deg; scale: 1.25; translate: 90px 0; }
+  .map-svg :is(.extra-label, .trap-label, .planet-name) { translate: var(--ux, 0) var(--uy, 0); }
+  /* (the cards laid over the map – Kai's request, a fork's two ways – stand upright on the screen too) */
+  .map-scroll .fork-choice { transform: none; translate: 0 -50%; rotate: -90deg; }
   .map-lift > img, .map-lift > b { rotate: -90deg; }
   .map-top { position: fixed; top: 0; left: 0; z-index: 2; flex-direction: column; align-items: flex-start; background: none; padding: var(--wide-pad); }
   .map-summary { position: fixed; left: var(--wide-pad); bottom: var(--wide-pad); z-index: 2; }

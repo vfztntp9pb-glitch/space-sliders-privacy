@@ -237,7 +237,8 @@
       if (canVibrate) {
         const r = rhythm(p.events);
         try {
-          if (r) nav.vibrate(r);
+          // (only once the player has touched the page: before that the browser refuses, and says so in red)
+          if (r && (!nav.userActivation || nav.userActivation.hasBeenActive)) nav.vibrate(r);
         } catch {
           /* not allowed here */
         }

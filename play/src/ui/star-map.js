@@ -1362,6 +1362,14 @@
         if (stops[view.next].svg === svg) drawShipMarker(svg, x, y + 60);
       }
 
+      // (a wide screen turns the map a quarter: the names beside the places are turned back upright about
+      // their place, not about themselves – the offsets they keep from it, given as variables to the styles)
+      for (const t of svg.querySelectorAll("text.extra-label, text.trap-label, text.planet-name")) {
+        const x = Number(t.getAttribute("x")) || 0;
+        const y = Number(t.getAttribute("y")) || 0;
+        t.style.setProperty("--ux", `${y - x}px`);
+        t.style.setProperty("--uy", `${-x - y}px`);
+      }
       const art = document.createElement("div");
       art.className = "map-art";
       art.appendChild(svg);
