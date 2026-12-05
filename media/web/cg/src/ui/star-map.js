@@ -3191,7 +3191,29 @@
       scroller.scrollTo({ top: scroller.scrollTop + along(node).d, behavior: smooth ? "smooth" : "auto" });
     }
 
+    // On a wide screen the scroller is turned a quarter, and Safari aims a tap inside a turned scroller as if it
+    // stood straight (the tap lands on some other place, or on none). There the place is found by where it is
+    // drawn on the screen: the smallest of the places whose box holds the tap, a place that calls first.
+    const PLACES = "[data-ship], [data-blackportal], [data-precinct], [data-arena], [data-parked], [data-choose], [data-stop], [data-anomaly], [data-outpost], [data-shop], [data-skullgate], [data-portal], [data-chest], .trap[data-trap], [data-minehub]";
+    function placeAt(x, y) {
+      let best = null;
+      let bestArea = Infinity;
+      for (const n of scroller.querySelectorAll(PLACES)) {
+        const r = n.getBoundingClientRect();
+        if (!r.width || x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+        const calls = n.matches(".next, .ready, .choosable, [data-choose]") || n.closest(".next, .ready, .choosable");
+        const area = r.width * r.height * (calls ? 0.25 : 1) * (n.closest("[data-ship]") ? 4 : 1);
+        if (area < bestArea) (best = n), (bestArea = area);
+      }
+      return best;
+    }
+    screen.addEventListener("click", (event) => {
+      if (!turned() || event.target.closest?.("button, a, .map-top, .map-bottom, .map-santa, .fork-choice")) return;
+      const place = placeAt(event.clientX, event.clientY);
+      if (place) activate(place);
+    });
     scroller.addEventListener("click", (event) => {
+      if (turned()) return;
       // the ship parked right on a place we must enter (a warehouse room, the next planet): the place wins, not the garage
       if (event.target.closest?.("[data-ship]")) {
         const under = document.elementsFromPoint(event.clientX, event.clientY).find((n) => !n.closest("[data-ship]") && n.closest(".next, .ready, .choosable"));

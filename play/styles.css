@@ -2887,11 +2887,23 @@ body.light-level.room-pic::before { opacity: 0.35; }
 .view-cow { width: 18cqw; left: -20%; top: 18%; animation: cowFloat 22s linear 4s infinite; }
 .view-santa, .map-santa { display: none; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
 .view-santa img, .map-santa img { display: block; width: 100%; animation: santaBob 1.6s ease-in-out infinite alternate; }
-body.xmas .view-santa { display: block; position: absolute; z-index: 3; left: 0; top: 18%; width: 62cqw; translate: -70cqw 0; animation: santaRun 30s linear 4s infinite; }
-body.xmas .map-santa { display: block; position: fixed; z-index: 3; left: 0; top: 16%; width: clamp(240px, 46vw, 560px); translate: -50vw 0; animation: santaMapRun 48s linear 6s infinite; }
+body.xmas .view-santa { display: block; position: absolute; z-index: 3; left: 0; top: 0; width: 34cqw; translate: -40cqw 30cqh; animation: santaRun 22s ease-in-out 3s infinite; }
+body.xmas .map-santa { display: block; position: fixed; z-index: 3; left: 0; top: 0; width: clamp(150px, 22vw, 300px); translate: -30vw 30vh; animation: santaMapRun 34s ease-in-out 5s infinite; }
 @keyframes santaBob { from { translate: 0 -3%; rotate: -1deg; } to { translate: 0 3%; rotate: 1deg; } }
-@keyframes santaRun { 0% { translate: -70cqw 6cqh; } 50% { translate: 112cqw -8cqh; } 100% { translate: 112cqw -8cqh; } }
-@keyframes santaMapRun { 0% { translate: -50vw 4vh; } 34% { translate: 104vw -6vh; } 100% { translate: 104vw -6vh; } }
+@keyframes santaRun {
+  0% { translate: -40cqw 34cqh; rotate: -10deg; }
+  8% { translate: 8cqw 10cqh; rotate: -4deg; }
+  16% { translate: 52cqw 22cqh; rotate: 5deg; }
+  24% { translate: 112cqw 2cqh; rotate: -8deg; }
+  100% { translate: 112cqw 2cqh; rotate: -8deg; }
+}
+@keyframes santaMapRun {
+  0% { translate: -30vw 40vh; rotate: -10deg; }
+  7% { translate: 20vw 12vh; rotate: -4deg; }
+  14% { translate: 55vw 28vh; rotate: 5deg; }
+  22% { translate: 104vw 6vh; rotate: -8deg; }
+  100% { translate: 104vw 6vh; rotate: -8deg; }
+}
 .view-ufo { width: 19cqw; left: 110%; top: 10%; animation: ufoFly 17s ease-in-out 8s infinite; }
 .view-ufo .saucer { position: relative; display: block; width: 100%; animation: ufoBob 1.2s ease-in-out infinite alternate; }
 .view-ufo .beam { position: absolute; left: 22%; top: 55%; width: 56%; opacity: 0; animation: beam 17s ease-in-out 8s infinite; }
