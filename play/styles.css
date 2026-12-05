@@ -6370,7 +6370,44 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   #gemShopSheet .wheel-box { grid-column: 2; grid-row: 3 / span 3; margin: 0; }
   #gemShopSheet .shop-list { grid-column: 1; }
   /* the garage: its own hangar, a little wider than a phone */
-  #shopSheet .sheet-card { width: min(94vw, 560px); }
+  /* the garage: the whole hangar (the user's wide picture), the ship big on its pedestal on the floor,
+     its name and blurb under it; up left the title and the purse, the ships to choose along the top,
+     the three doors (arsenal, artifacts, the log) down the right; a door's page opens over the right */
+  #shopSheet { padding: 0; }
+  #shopSheet .sheet-card {
+    width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0;
+    padding: var(--wide-pad) clamp(20px, 3vw, 56px);
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 24vw, 400px); grid-template-rows: auto minmax(0, 1fr); column-gap: 3vw;
+    background: linear-gradient(180deg, rgba(8, 6, 20, 0.25), transparent 30%, transparent 70%, rgba(8, 6, 20, 0.45)), url("assets/wide/garage.webp") center / cover no-repeat;
+    overflow: hidden;
+  }
+  #shopSheet .sheet-card > :is(.result-kicker, h2, .station-purse) { position: absolute; left: calc(var(--wide-pad) + clamp(56px, 8dvh, 96px) + 18px); margin: 0; text-align: left; }
+  #shopSheet .sheet-card > .result-kicker { top: var(--wide-pad); }
+  #shopSheet .sheet-card > h2 { top: calc(var(--wide-pad) + 1.4em); line-height: 1; }
+  #shopSheet .sheet-card > .station-purse { top: calc(var(--wide-pad) + 4.4em + 5dvh); }
+  #shopSheet h2 { font-size: clamp(2rem, 6dvh, 3.6rem); margin: 0; }
+  #shopSheet .station-purse { font-size: clamp(1rem, 2.6dvh, 1.5rem); }
+  #shopSheet .station-purse svg { width: 1.4em; height: 1.4em; }
+  #shopSheet .ship-strip { grid-column: 1; grid-row: 1; justify-self: center; margin-top: 1dvh; }
+  #shopSheet .ship-bay { grid-column: 1; grid-row: 2; align-self: end; justify-self: center; width: min(100%, 900px); margin: 0 0 2dvh; padding: 0; border: 0; background: none; box-shadow: none; }
+  #shopSheet .bay-stand { width: min(100%, calc(44dvh * 700 / 330), 660px); }
+  #shopSheet .bay-ship { width: 100%; }
+  #shopSheet .bay-ship .bay-stand img.bay-pedestal { width: 100%; height: auto; max-width: none; max-height: none; }
+  #shopSheet .bay-ship .bay-stand img.bay-craft { width: 64%; height: auto; max-width: none; max-height: none; }
+  #shopSheet .bay-words { display: grid; justify-items: center; gap: 0.6dvh; margin-top: 1dvh; padding: 1.2dvh 2vw; border-radius: 18px; background: rgba(8, 6, 20, 0.72); }
+  #shopSheet .bay-words h3 { font-size: clamp(1.4rem, 4dvh, 2.4rem); }
+  #shopSheet .bay-ship .bay-blurb { font-size: clamp(0.85rem, 1.9dvh, 1.1rem); max-width: 60ch; }
+  #shopSheet .bay-slot { width: clamp(42px, 6dvh, 64px); height: clamp(42px, 6dvh, 64px); }
+  #shopSheet .bay-slot svg, #shopSheet .bay-slot img { width: 55%; height: 55%; }
+  #shopSheet :is(.garage-status, .garage-tiles) { grid-column: 2; }
+  #shopSheet .garage-status { grid-row: 1; align-self: start; }
+  #shopSheet .garage-tiles { grid-row: 1 / 3; align-self: center; display: grid; grid-template-columns: 1fr; gap: 2dvh; }
+  #shopSheet .garage-tile { min-height: 14dvh; padding: 2dvh 1.5vw; background: rgba(8, 6, 20, 0.8); }
+  #shopSheet .garage-tile b { font-size: clamp(1.05rem, 2.6dvh, 1.6rem); }
+  #shopSheet .garage-tile small { font-size: clamp(0.8rem, 1.8dvh, 1.05rem); }
+  #shopSheet .garage-tile .gt-pic { width: clamp(40px, 7dvh, 72px); height: clamp(40px, 7dvh, 72px); }
+  #shopSheet .garage-panel { position: absolute; z-index: 5; top: 0; right: 0; bottom: 0; width: min(46vw, 720px); margin: 0; padding: var(--wide-pad) 2vw; overflow-y: auto; background: rgba(8, 6, 20, 0.94); border-left: 2px solid rgba(40, 230, 255, 0.4); box-shadow: -20px 0 40px rgba(0, 0, 0, 0.6); }
+  #shopSheet .sheet-card.shop > .sheet-close { position: absolute; left: var(--wide-pad); top: var(--wide-pad); right: auto; width: clamp(56px, 8dvh, 96px); height: clamp(56px, 8dvh, 96px); }
   /* the puzzle blocks in one wide grid */
   #puzzleSheet .sheet-card { width: min(94vw, 860px); max-width: none; }
   #puzzleSheet .level-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
