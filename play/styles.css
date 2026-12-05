@@ -6389,7 +6389,7 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   #shopSheet .station-purse { font-size: clamp(1rem, 2.6dvh, 1.5rem); }
   #shopSheet .station-purse svg { width: 1.4em; height: 1.4em; }
   #shopSheet .ship-strip { grid-column: 1; grid-row: 1; justify-self: center; margin-top: 1dvh; }
-  #shopSheet .ship-bay { grid-column: 1; grid-row: 2; align-self: end; justify-self: center; width: min(100%, 900px); margin: 0 0 2dvh; padding: 0; border: 0; background: none; box-shadow: none; }
+  #shopSheet .ship-bay { grid-column: 1; grid-row: 2; align-self: end; translate: 0 -9dvh; justify-self: center; width: min(100%, 900px); margin: 0 0 2dvh; padding: 0; border: 0; background: none; box-shadow: none; }
   #shopSheet .bay-stand { width: min(100%, calc(44dvh * 700 / 330), 660px); }
   #shopSheet .bay-ship { width: 100%; }
   #shopSheet .bay-ship .bay-stand img.bay-pedestal { width: 100%; height: auto; max-width: none; max-height: none; }
