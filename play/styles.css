@@ -2885,6 +2885,13 @@ body.light-level.room-pic::before { opacity: 0.35; }
 .view-laser.l2 { animation-delay: 0.3s; top: 62%; }
 .view-monster { width: 70cqw; left: -75%; top: 18%; z-index: 0; opacity: 0.8; filter: brightness(0.7) saturate(0.8) blur(0.6px); animation: monsterSwim 60s linear 1s infinite; }
 .view-cow { width: 18cqw; left: -20%; top: 18%; animation: cowFloat 22s linear 4s infinite; }
+.view-santa, .map-santa { display: none; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+.view-santa img, .map-santa img { display: block; width: 100%; animation: santaBob 1.6s ease-in-out infinite alternate; }
+body.xmas .view-santa { display: block; position: absolute; z-index: 3; left: 0; top: 18%; width: 62cqw; translate: -70cqw 0; animation: santaRun 30s linear 4s infinite; }
+body.xmas .map-santa { display: block; position: fixed; z-index: 3; left: 0; top: 16%; width: clamp(240px, 46vw, 560px); translate: -50vw 0; animation: santaMapRun 48s linear 6s infinite; }
+@keyframes santaBob { from { translate: 0 -3%; rotate: -1deg; } to { translate: 0 3%; rotate: 1deg; } }
+@keyframes santaRun { 0% { translate: -70cqw 6cqh; } 50% { translate: 112cqw -8cqh; } 100% { translate: 112cqw -8cqh; } }
+@keyframes santaMapRun { 0% { translate: -50vw 4vh; } 34% { translate: 104vw -6vh; } 100% { translate: 104vw -6vh; } }
 .view-ufo { width: 19cqw; left: 110%; top: 10%; animation: ufoFly 17s ease-in-out 8s infinite; }
 .view-ufo .saucer { position: relative; display: block; width: 100%; animation: ufoBob 1.2s ease-in-out infinite alternate; }
 .view-ufo .beam { position: absolute; left: 22%; top: 55%; width: 56%; opacity: 0; animation: beam 17s ease-in-out 8s infinite; }
@@ -6001,6 +6008,10 @@ body.finale-quake .stage { animation: quakeSmall 0.42s linear; }
    tools on the right; the lobby's room in the middle with its
    buttons around it; the map with its bars at the sides.
    ================================================================ */
+/* (the lobby's button groups let a tap through their empty parts: Santa may fly behind them) */
+.lobby-hero, .lobby-tiles { pointer-events: none; }
+.lobby-hero > *, .lobby-tiles > * { pointer-events: auto; }
+
 /* the lobby's code button: the web's (a phone keeps its game in the phone) */
 .code-short { display: block; margin: 6px 0 4px; padding: 14px 10px; border-radius: 14px; background: rgba(6, 3, 26, 0.85); border: 1.5px solid rgba(40, 230, 255, 0.55); font: 400 clamp(1.5rem, 6vw, 2.1rem)/1 var(--font-display); letter-spacing: 0.12em; color: #c8fbff; text-align: center; text-shadow: 0 0 12px rgba(40, 230, 255, 0.7); user-select: all; }
 .code-short.saving { opacity: 0.55; }
@@ -6081,8 +6092,13 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   body[data-mode="puzzle"] .cp-hand { display: none; }
   /* the red lamp over the clock: it blinks when the time runs out */
   .cp-lamp { --x: 461; --y: 245; --w: 140; --h: 130; z-index: 1; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 60, 60, 0.95), rgba(255, 20, 40, 0.45) 45%, transparent); mix-blend-mode: screen; opacity: 0; }
-  body:has(.timebar.low) .cp-lamp { animation: lampBlink 0.6s steps(1, end) infinite; }
-  @keyframes lampBlink { 50% { opacity: 1; } }
+  /* (half a minute left: a dim, slow blink; a quarter: brighter; the last five seconds: wild) */
+  body:has(.timebar[data-lamp="1"]) .cp-lamp { animation: lampBlink1 1.4s ease-in-out infinite; }
+  body:has(.timebar[data-lamp="2"]) .cp-lamp { animation: lampBlink2 0.7s ease-in-out infinite; }
+  body:has(.timebar[data-lamp="3"]) .cp-lamp { animation: lampBlink3 0.32s steps(1, end) infinite; }
+  @keyframes lampBlink1 { 50% { opacity: 0.4; } }
+  @keyframes lampBlink2 { 50% { opacity: 0.85; scale: 1.15; } }
+  @keyframes lampBlink3 { 50% { opacity: 1; scale: 1.6; filter: brightness(1.6); } }
   /* the four little screens: coins, points, the goal, the waves */
   .app :is(.wallet-chip:not(.gem), .stat-score, .stat-cores, .stat-boss, .wave-badge, .mult-badge) {
     position: fixed; z-index: 3; margin: 0; padding: 0; min-width: 0;
@@ -6239,6 +6255,8 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   .lobby-top .icon-btn { width: clamp(52px, 7dvh, 72px); height: clamp(52px, 7dvh, 72px); }
   .lobby-top .icon-btn svg { width: 55%; height: 55%; }
   .lobby-top { grid-template-columns: auto auto 1fr; }
+  .lobby-top { pointer-events: none; }
+  .lobby-top > * { pointer-events: auto; }
   .lobby-top #settingsBtn { order: 1; }
   .lobby-top .lobby-code { order: 2; grid-column: 1 / -1; font-size: clamp(0.9rem, 2dvh, 1.2rem); padding: 10px 18px; }
   .lobby-code svg { width: 1.3em; height: 1.3em; }

@@ -7637,7 +7637,7 @@
    * The time bar. (The phone's battery: it is written only when it would look
    * different, in steps of a quarter percent, not 60 times a second.)
    */
-  const timebarShown = { w: -1, text: "", over: null, low: null };
+  const timebarShown = { w: -1, text: "", over: null, low: null, lamp: null };
   function updateTimebar() {
     if (state.mode !== "timed") return;
     const ratio = state.time / state.timeMax;
@@ -7655,6 +7655,9 @@
     if (text !== timebarShown.text) els.timeText.textContent = timebarShown.text = text;
     const over = ratio > 1;
     if (over !== timebarShown.over) els.timebar.classList.toggle("over", (timebarShown.over = over));
+    // the console's red lamp: a dim blink from half a minute left, brighter as the end nears, wild at the last seconds
+    const lamp = state.status !== "playing" ? 0 : state.time <= 5 ? 3 : state.time <= 15 ? 2 : state.time <= 30 ? 1 : 0;
+    if (lamp !== timebarShown.lamp) els.timebar.dataset.lamp = timebarShown.lamp = lamp;
     const low = state.status === "playing" && state.time <= LOW_TIME;
     if (low !== timebarShown.low) els.timebar.classList.toggle("low", (timebarShown.low = low));
   }
@@ -14021,6 +14024,45 @@
   els.resetBtn.addEventListener("click", resetVoyage);
   $("codeBtn")?.addEventListener("click", openCodeBox);
   $("lobbyCodeBtn")?.addEventListener("click", openCodeBox);
+
+  // ---------- Christmas: Santa flies past (the lobby's window, the map), and a tap on him is a gift ----------
+  // (from the 1st of December to Epiphany; one gift a day)
+  const santaSeason = () => {
+    const d = new Date();
+    return d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() <= 6);
+  };
+  const todayKey = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  };
+  document.body.classList.toggle("xmas", santaSeason());
+  function santaGift(event) {
+    event.stopPropagation();
+    if (!santaSeason()) return;
+    if (progress.santaDay === todayKey()) {
+      notice(T`Salavecis tev šodien jau iedeva. Viņš skaita.`, T`Rīt viņš lidos atkal.`);
+      return;
+    }
+    progress.santaDay = todayKey();
+    const cap = poolCap();
+    const room = STOCK_TYPES.filter((t) => cap[t] > progress.stock[t]);
+    let gift = "";
+    if (room.length && Math.random() < 0.5) {
+      const t = room[Math.floor(Math.random() * room.length)];
+      gift = storeSpecials({ [t]: 1 });
+      sound.play("gem");
+    }
+    if (!gift) {
+      const coins = 20 + 5 * Math.floor(Math.random() * 9);
+      progress.coins += coins;
+      gift = T`+${coins} monētas`;
+      sound.play("coin");
+    }
+    saveProgress();
+    updateWallet();
+    notice(T`Ho-ho-ho! Dāvana no Salaveča.`, gift);
+  }
+  for (const id of ["santaWin", "santaMap"]) $(id)?.addEventListener("click", santaGift);
   // the lucky dice over the board: the mouse brushes one, and it swings (and slowly settles).
   // (They let every click through: the brush is found by where the mouse is, over the die itself, not its string.)
   {
