@@ -764,7 +764,20 @@
      * few loops that change anything else (a filter, a colour) just stop.
      */
     const SHIPS = ".ship-marker, .king-marker, .villain-marker";
+    // (on a wide screen the scroller is turned a quarter: the copies are measured with it standing
+    // straight for a moment, so their places are the picture's own, and they turn with it again)
     function liftLoops(svg, shipsOnly = false) {
+      const turn = root.matchMedia && root.matchMedia("(min-width: 640px) and (min-aspect-ratio: 5/4)").matches;
+      if (!turn) return liftLoopsIn(svg, shipsOnly);
+      const was = scroller.style.transform;
+      scroller.style.transform = "translate(-50%, -50%)";
+      try {
+        return liftLoopsIn(svg, shipsOnly);
+      } finally {
+        scroller.style.transform = was;
+      }
+    }
+    function liftLoopsIn(svg, shipsOnly = false) {
       if (!svg.isConnected) return;
       const box = svg.getBoundingClientRect();
       if (!box.width) return;

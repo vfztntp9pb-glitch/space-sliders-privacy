@@ -1097,6 +1097,8 @@
     "Kartē atvērās jauns ceļš uz lielo slepeno lādi.": "A new road opened on the map, to the great secret chest.",
     "Vēl {0} gabali slēptajās lādēs.": "{0} more pieces in the hidden chests.",
     "LĀDES ISTABA": "CHEST ROOM",
+    "Kosmoss neatbild. Kods vēl nav saglabāts, pamēģini vēlāk.": "Space isn't answering. The code isn't saved yet, try again later.",
+    "Kosmoss neatbild. Pamēģini vēlāk.": "Space isn't answering. Try again later.",
     "Citas bumbas": "Other balls",
     "Progresa kods": "Progress code",
     "Saglabā šo kodu. Ar to turpināsi citā ierīcē vai pārlūkā.": "Keep this code. It lets you carry on on another device or browser.",

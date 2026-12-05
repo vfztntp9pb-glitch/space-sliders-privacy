@@ -410,6 +410,8 @@
           <span class="wallet-chip" title="Monētas"><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="lobbyCoin">0</b></span>
           <span class="wallet-chip gem" title="Dimanti"><svg aria-hidden="true"><use href="#i-gem"/></svg><b id="lobbyGem">0</b></span>
         </span>
+        <!-- on the web: carry the game to another computer (or back) with a code -->
+        <button id="lobbyCodeBtn" class="lobby-code" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11.5 12H21v3.2M17.5 12v2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Progresa kods</b></button>
         <button id="settingsBtn" class="icon-btn" type="button" aria-label="Iestatījumi">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 4.6-1.9.4a6.9 6.9 0 0 1-.7 1.7l1.1 1.6-1.6 1.6-1.6-1.1a6.9 6.9 0 0 1-1.7.7l-.4 1.9h-2.2l-.4-1.9a6.9 6.9 0 0 1-1.7-.7l-1.6 1.1-1.6-1.6 1.1-1.6a6.9 6.9 0 0 1-.7-1.7l-1.9-.4v-2.2l1.9-.4c.2-.6.4-1.2.7-1.7L5.6 6.2l1.6-1.6 1.6 1.1c.5-.3 1.1-.5 1.7-.7l.4-1.9h2.2l.4 1.9c.6.2 1.2.4 1.7.7l1.6-1.1 1.6 1.6-1.1 1.6c.3.5.5 1.1.7 1.7l1.9.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
         </button>
@@ -758,6 +760,7 @@
       </div>
     </div>
 
+    <script src="src/data/cloud.js"></script>
     <script src="src/data/lang-en.js"></script>
     <script src="src/i18n.js"></script>
     <script src="src/core/rules.js"></script>

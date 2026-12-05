@@ -6001,6 +6001,16 @@ body.finale-quake .stage { animation: quakeSmall 0.42s linear; }
    tools on the right; the lobby's room in the middle with its
    buttons around it; the map with its bars at the sides.
    ================================================================ */
+/* the lobby's code button: the web's (a phone keeps its game in the phone) */
+.code-short { display: block; margin: 6px 0 4px; padding: 14px 10px; border-radius: 14px; background: rgba(6, 3, 26, 0.85); border: 1.5px solid rgba(40, 230, 255, 0.55); font: 400 clamp(1.5rem, 6vw, 2.1rem)/1 var(--font-display); letter-spacing: 0.12em; color: #c8fbff; text-align: center; text-shadow: 0 0 12px rgba(40, 230, 255, 0.7); user-select: all; }
+.code-short.saving { opacity: 0.55; }
+.code-short.offline { border-color: rgba(255, 77, 109, 0.6); }
+input.code-theirs { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid rgba(255, 255, 255, 0.2); background: rgba(6, 3, 26, 0.8); color: #fff; font: 400 1.2rem/1 var(--font-display); letter-spacing: 0.1em; text-align: center; text-transform: uppercase; }
+.lobby-code { display: none; align-items: center; gap: 8px; padding: 8px 14px; border: 1.5px solid rgba(40, 230, 255, 0.6); border-radius: 999px; background: rgba(6, 3, 26, 0.78); color: #c8fbff; font: 400 0.9rem/1 var(--font-display); letter-spacing: 0.03em; cursor: pointer; box-shadow: 0 0 14px rgba(40, 230, 255, 0.25); }
+.lobby-code svg { width: 20px; height: 20px; }
+.lobby-code:hover { border-color: #28e6ff; color: #fff; }
+body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display: inline-flex; }
+
 /* the console and the dice exist only on a wide screen */
 .console-panel, .dice { display: none; }
 
@@ -6226,7 +6236,23 @@ body.finale-quake .stage { animation: quakeSmall 0.42s linear; }
   .lobby-top .lobby-title { grid-column: 1 / -1; margin: 0; }
   .lobby-top .lobby-title img { height: auto; width: clamp(180px, 22vw, 340px); max-width: none; }
   .lobby-top .wallet { margin: 0; justify-content: flex-start; }
-  .lobby-top .icon-btn { width: 52px; height: 52px; }
+  .lobby-top .icon-btn { width: clamp(52px, 7dvh, 72px); height: clamp(52px, 7dvh, 72px); }
+  .lobby-top .icon-btn svg { width: 55%; height: 55%; }
+  .lobby-top { grid-template-columns: auto auto 1fr; }
+  .lobby-top #settingsBtn { order: 1; }
+  .lobby-top .lobby-code { order: 2; grid-column: 1 / -1; font-size: clamp(0.9rem, 2dvh, 1.2rem); padding: 10px 18px; }
+  .lobby-code svg { width: 1.3em; height: 1.3em; }
+  /* the wallet, large: on the lobby and on the map */
+  :is(.lobby-top, .map-top) .wallet-chip { gap: 10px; padding: 6px 18px 6px 8px; font-size: clamp(1.05rem, 2.6dvh, 1.6rem); border-width: 2px; }
+  :is(.lobby-top, .map-top) .wallet-chip svg { width: clamp(30px, 4.6dvh, 46px); height: clamp(30px, 4.6dvh, 46px); }
+  :is(.lobby-top, .map-top) .wallet { gap: 12px; }
+  .map-top h2 { font-size: clamp(1.4rem, 3.6dvh, 2.4rem); }
+  /* the map's two buttons (the lobby, the garage): big round ones, no plate under them */
+  .map-bottom .map-actions { gap: clamp(12px, 2vw, 28px); background: none; }
+  .map-bottom .map-actions .btn { width: clamp(84px, 14dvh, 150px); height: clamp(84px, 14dvh, 150px); min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; }
+  .map-bottom .map-actions .btn .btn-pic { width: 100%; height: 100%; margin: 0; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.6)); }
+  .map-bottom .map-actions .btn:hover { transform: scale(1.06); }
+  .map-record { font-size: clamp(0.85rem, 1.9dvh, 1.15rem); }
   .lobby-screen > .path-chip { position: fixed; z-index: 2; top: var(--wide-pad); right: var(--wide-pad); left: auto; width: clamp(200px, 20vw, 300px); max-width: none; height: 34px; }
   .lobby-tiles {
     position: fixed; z-index: 2; left: 50%; bottom: var(--floor); transform: translateX(-50%);
@@ -6259,7 +6285,7 @@ body.finale-quake .stage { animation: quakeSmall 0.42s linear; }
   .map-svg :is(image, text, .star-digits):not(.map-ship *, .ship-sprite, .ship-flame, .ship-turn *, .villain-marker *, .king-marker *, .raid-ship, .parked-ship, .parked-ship *, .pirate-node *, .map-decor, .map-decor *, .map-giant, .map-galaxy, .map-rift, .light-beam, .trail-thrust) {
     rotate: -90deg; transform-box: fill-box; transform-origin: center;
   }
-  .map-sector-head { rotate: -90deg; }
+  .map-sector-head { rotate: -90deg; scale: 1.5; }
   .map-lift > img, .map-lift > b { rotate: -90deg; }
   .map-top { position: fixed; top: 0; left: 0; z-index: 2; flex-direction: column; align-items: flex-start; background: none; padding: var(--wide-pad); }
   .map-summary { position: fixed; left: var(--wide-pad); bottom: var(--wide-pad); z-index: 2; }

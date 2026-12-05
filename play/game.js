@@ -3534,6 +3534,8 @@
         /* (the portal's store refused: the browser's copy stays) */
       }
     }
+    // (a player with a progress code: the cloud copy follows, a little later)
+    if (text) cloudSoon();
     // (the iPhone app: also in its own storage, which iOS never clears the way it may clear a web view's)
     if (Prefs && text) {
       clearTimeout(prefsTimer);
@@ -13546,16 +13548,75 @@
     if (!saved || typeof saved !== "object" || typeof saved.done !== "object") throw new Error("not a save");
     return saved;
   }
-  /** The progress code's window: your code to copy, and a place to paste one. */
+  /**
+   * The progress code. With the cloud (src/data/cloud.js): a short code, BRUS-7K4Q-X2MP, the key to this
+   * game's copy kept on the server (the copy follows the game by itself once the code exists). Without it:
+   * the whole game written into one long code.
+   */
+  const CLOUD = window.SS_CLOUD && window.SS_CLOUD.url && window.SS_CLOUD.key ? window.SS_CLOUD : null;
+  const CLOUD_KEY = "space-sliders.cloud-code";
+  const CODE_ABC = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+  const cloudCodeNow = () => {
+    try {
+      return localStorage.getItem(CLOUD_KEY) || "";
+    } catch {
+      return "";
+    }
+  };
+  const cloudCodeSet = (code) => {
+    try {
+      localStorage.setItem(CLOUD_KEY, code);
+    } catch {
+      /* (no storage: the code lives this visit only) */
+    }
+  };
+  const shortCode = (raw) => {
+    const t = String(raw || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+    return t.length === 12 && [...t].every((c) => CODE_ABC.includes(c)) ? t : "";
+  };
+  const showCode = (code) => code.replace(/(.{4})(?=.)/g, "$1-");
+  function newCloudCode() {
+    const bytes = crypto.getRandomValues(new Uint8Array(12));
+    return [...bytes].map((x) => CODE_ABC[x % CODE_ABC.length]).join("");
+  }
+  async function cloudCall(fn, body) {
+    const headers = { apikey: CLOUD.key, "Content-Type": "application/json" };
+    if (CLOUD.key.startsWith("eyJ")) headers.Authorization = `Bearer ${CLOUD.key}`;
+    const res = await fetch(`${CLOUD.url.replace(/\/$/, "")}/rest/v1/rpc/${fn}`, { method: "POST", headers, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`cloud ${res.status}`);
+    const text = await res.text();
+    return text ? JSON.parse(text) : null;
+  }
+  async function cloudPut() {
+    const code = cloudCodeNow();
+    if (!CLOUD || !code) return;
+    await cloudCall("save_progress", { p_code: code, p_data: await progressCode() });
+  }
+  let cloudTimer = 0;
+  function cloudSoon() {
+    if (!CLOUD || !cloudCodeNow()) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => cloudPut().catch(() => {}), 15000);
+  }
+  // (leaving the page: what was waiting goes now)
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && cloudTimer) {
+      clearTimeout(cloudTimer);
+      cloudTimer = 0;
+      cloudPut().catch(() => {});
+    }
+  });
+
+  /** The progress code's window: your code to copy, and a place to type one. */
   async function openCodeBox() {
     const box = document.createElement("div");
     box.className = "ad-offer code-box";
     box.innerHTML = `<div class="ad-offer-card code-card">
       <h3></h3><p class="code-note"></p>
-      <textarea class="code-mine" readonly rows="4" spellcheck="false"></textarea>
+      ${CLOUD ? `<output class="code-short"></output>` : `<textarea class="code-mine" readonly rows="4" spellcheck="false"></textarea>`}
       <button type="button" class="btn primary code-copy"></button>
       <p class="code-sub"></p>
-      <textarea class="code-theirs" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      ${CLOUD ? `<input class="code-theirs" type="text" maxlength="40" spellcheck="false" autocomplete="off" autocapitalize="characters" />` : `<textarea class="code-theirs" rows="3" spellcheck="false" autocomplete="off"></textarea>`}
       <button type="button" class="btn secondary code-load"></button>
       <small class="code-error" hidden></small>
       <button type="button" class="sheet-close" aria-label="">✕</button>
@@ -13565,46 +13626,84 @@
     $$(".code-note").textContent = T`Saglabā šo kodu. Ar to turpināsi citā ierīcē vai pārlūkā.`;
     $$(".code-copy").textContent = T`Kopēt`;
     $$(".code-sub").textContent = T`Ir kods?`;
-    $$(".code-theirs").placeholder = T`Ielīmē kodu šeit`;
+    $$(".code-theirs").placeholder = CLOUD ? "XXXX-XXXX-XXXX" : T`Ielīmē kodu šeit`;
     $$(".code-load").textContent = T`Turpināt ar šo kodu`;
     $$(".sheet-close").setAttribute("aria-label", T`Aizvērt`);
     $$(".sheet-close").onclick = () => box.remove();
     box.addEventListener("click", (e) => e.target === box && box.remove());
-    const mine = $$(".code-mine");
-    mine.value = await progressCode();
-    mine.addEventListener("focus", () => mine.select());
-    $$(".code-copy").onclick = async () => {
-      mine.select();
+    document.body.appendChild(box);
+    const err = $$(".code-error");
+    const fail = (text) => {
+      err.textContent = text;
+      err.hidden = false;
+    };
+    let mineText = "";
+    if (CLOUD) {
+      // this game's short code (made the first time), and its copy sent up now
+      let code = cloudCodeNow();
+      if (!shortCode(code)) cloudCodeSet((code = newCloudCode()));
+      mineText = showCode(code);
+      const out = $$(".code-short");
+      out.textContent = mineText;
+      out.classList.add("saving");
+      $$(".code-copy").disabled = true;
       try {
-        await navigator.clipboard.writeText(mine.value);
+        await cloudPut();
+        out.classList.remove("saving");
+        $$(".code-copy").disabled = false;
       } catch {
+        out.classList.remove("saving");
+        out.classList.add("offline");
+        fail(T`Kosmoss neatbild. Kods vēl nav saglabāts, pamēģini vēlāk.`);
+      }
+    } else {
+      const mine = $$(".code-mine");
+      mine.value = mineText = await progressCode();
+      mine.addEventListener("focus", () => mine.select());
+    }
+    $$(".code-copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(mineText);
+      } catch {
+        $$(".code-mine")?.select();
         document.execCommand?.("copy");
       }
       $$(".code-copy").textContent = T`Nokopēts`;
     };
     let armed = null;
     $$(".code-load").onclick = async () => {
-      const err = $$(".code-error");
       err.hidden = true;
+      const typed = $$(".code-theirs").value;
       let saved;
+      let code = "";
       try {
-        saved = await readProgressCode($$(".code-theirs").value);
-      } catch {
-        err.textContent = T`Šis kods neder. Brūss pārbaudīja divreiz.`;
-        err.hidden = false;
+        code = CLOUD ? shortCode(typed) : "";
+        if (code) {
+          $$(".code-load").disabled = true;
+          const data = await cloudCall("load_progress", { p_code: code }).finally(() => ($$(".code-load").disabled = false));
+          if (!data) throw new Error("no such code");
+          saved = await readProgressCode(data);
+        } else saved = await readProgressCode(typed);
+      } catch (e) {
+        fail(String(e?.message || "").startsWith("cloud") ? T`Kosmoss neatbild. Pamēģini vēlāk.` : T`Šis kods neder. Brūss pārbaudīja divreiz.`);
         armed = null;
         $$(".code-load").textContent = T`Turpināt ar šo kodu`;
+        $$(".code-load").classList.remove("armed");
         return;
       }
       // two taps: this progress is about to be replaced by the code's
-      if (armed !== $$(".code-theirs").value) {
-        armed = $$(".code-theirs").value;
+      if (armed !== typed) {
+        armed = typed;
         $$(".code-load").textContent = T`Šī ierīce aizmirsīs savu progresu. Spied vēlreiz`;
         $$(".code-load").classList.add("armed");
         return;
       }
+      // (from now on this game keeps the code it came from: both places save into one copy)
+      if (code) cloudCodeSet(code);
       progress = saved;
       saveProgress();
+      clearTimeout(cloudTimer);
+      cloudTimer = 0;
       if (Prefs) await Prefs.set({ key: STORAGE_KEY, value: JSON.stringify(progress) }).catch(() => {});
       try {
         sessionStorage.setItem("space-sliders.skipSplash", "1");
@@ -13613,7 +13712,6 @@
       }
       location.reload();
     };
-    document.body.appendChild(box);
   }
 
   // ---------- keyboard ----------
@@ -13922,6 +14020,7 @@
   els.storyNo.addEventListener("click", () => answerStory(false));
   els.resetBtn.addEventListener("click", resetVoyage);
   $("codeBtn")?.addEventListener("click", openCodeBox);
+  $("lobbyCodeBtn")?.addEventListener("click", openCodeBox);
   // the lucky dice over the board: the mouse brushes one, and it swings (and slowly settles).
   // (They let every click through: the brush is found by where the mouse is, over the die itself, not its string.)
   {
