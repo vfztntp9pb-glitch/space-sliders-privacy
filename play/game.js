@@ -14301,6 +14301,7 @@
       return arena;
     },
     arenaEnd: () => arenaEnd(),
+    startArena: (k) => startArena(k),
     becomeGladiator: () => becomeGladiator(),
     gladiatorBroke: () => gladiatorBroke(),
     startStop,

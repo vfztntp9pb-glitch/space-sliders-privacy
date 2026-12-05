@@ -6218,7 +6218,44 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   .stage-bg .bg-fill { display: none; }
   /* the arena keeps its own two-sided HUD in the console's column (the panel is the timed game's and the puzzles') */
   body.arena :is(.console-panel, .dice) { display: none; }
-  .arena-hud { grid-column: 2; grid-row: 1; align-self: start; }
+  /* ---- the arena: a duel. The board in the middle, Brūss left of it and the foe right of it,
+     facing each other across it; the round and whose turn above, the turn's clock below ---- */
+  body.arena { --pw: 0px; }
+  body.arena .app {
+    --bwant: calc(100dvh - 150px);
+    --sw: calc(100vw - 2 * var(--wide-pad));
+    --side: clamp(220px, calc((100vw - var(--bwant)) / 2 - 3vw), 520px);
+    --bw: min(calc(100vw - 2 * var(--side) - 6vw), var(--bwant));
+    --btop: calc(50dvh + 8px - var(--bw) / 2);
+    grid-template-columns: minmax(0, 1fr); padding: 0;
+  }
+  body.arena .stage { grid-column: 1; }
+  body.arena .board { width: var(--bw); margin-top: 16px; }
+  body.arena .arena-hud { display: contents; }
+  body.arena .arena-side {
+    position: fixed; z-index: 3; top: 50%; translate: 0 -50%;
+    width: var(--side); padding: 2dvh 1vw 3dvh; gap: 0.6dvh;
+    border-radius: 28px; border-width: 3px; background: rgba(12, 6, 32, 0.78); opacity: 0.6;
+  }
+  body.arena .arena-side.me { left: calc(50vw - var(--bw) / 2 - var(--side) - 3vw); }
+  body.arena .arena-side.foe { left: calc(50vw + var(--bw) / 2 + 3vw); }
+  body.arena .arena-side.on { opacity: 1; }
+  body.arena .arena-side.me.on { translate: 1vw -50%; }
+  body.arena .arena-side.foe.on { translate: -1vw -50%; }
+  body.arena .arena-face, body.arena-boss .arena-side.foe .arena-face { width: min(calc(var(--side) * 0.86), 40dvh); height: min(calc(var(--side) * 0.86), 40dvh); margin: 0; }
+  body.arena .arena-name { font-size: clamp(1.1rem, 2.8dvh, 1.8rem); }
+  body.arena .arena-points { font-size: clamp(2.6rem, 9dvh, 5.4rem); line-height: 1; text-shadow: 0 0 18px rgba(255, 210, 63, 0.55); }
+  body.arena .arena-moves { transform: scale(1.6); margin-top: 1dvh; }
+  body.arena .arena-mid { position: fixed; z-index: 3; left: 50%; top: 1.6dvh; translate: -50% 0; width: max-content; height: auto; min-width: 0; display: flex; align-items: baseline; gap: 18px; padding: 8px 22px; border-radius: 999px; background: rgba(12, 6, 32, 0.8); border: 2px solid rgba(255, 210, 63, 0.5); }
+  body.arena .arena-mid > * { white-space: nowrap; }
+  body.arena .arena-round { width: auto; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; display: flex; align-items: center; gap: 10px; font-size: clamp(1.1rem, 2.8dvh, 1.7rem); }
+  body.arena .arena-turn { font-size: clamp(0.95rem, 2.3dvh, 1.4rem); }
+  body.arena .arena-clock { position: fixed; z-index: 3; left: 50%; bottom: 2.2dvh; translate: -50% 0; width: calc(var(--bw) * 0.86); height: clamp(14px, 2dvh, 22px); }
+  /* the corners: the map down left, surrender (a white flag) up left */
+  body.arena .toolbar { left: calc(50vw - var(--bw) / 2); }
+  body.arena #restartBtn { width: auto; height: auto; padding: 10px 16px; border-radius: 999px; background: rgba(12, 6, 32, 0.85); border: 2px solid rgba(255, 255, 255, 0.35); }
+  body.arena #restartBtn .arena-word { font-size: clamp(0.85rem, 1.9dvh, 1.15rem); }
+  body.arena .wallet { display: none; }
 
   /* ---- the lobby: the room in the middle, the rest at its sides ---- */
   .lobby-screen {
