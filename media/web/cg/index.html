@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="lv">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#06031a">
+    <title>Space Sliders</title>
+    <!-- Capacitor core: gives the page registerPlugin, so AdMob, purchases and storage reach the iPhone -->
+    <script src="portal.js"></script><script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+    <script>
+      // the iPhone app keeps a second copy of the save in its own storage (iOS can clear a web view's):
+      // the web view's copy gone, that one comes back, and the page starts again with it
+      (function () {
+        try {
+          var cap = window.Capacitor;
+          if (!cap || !cap.getPlatform || cap.getPlatform() === "web" || typeof cap.nativePromise !== "function") return;
+          if (localStorage.getItem("space-sliders.progress.v2") || sessionStorage.getItem("space-sliders.restored")) return;
+          // (until the answer comes, the game must not write its fresh, empty save over that copy)
+          window.__prefsPending = true;
+          cap.nativePromise("Preferences", "get", { key: "space-sliders.progress.v2" }).then(function (r) {
+            if (!r || !r.value) { window.__prefsPending = false; return; }
+            localStorage.setItem("space-sliders.progress.v2", r.value);
+            sessionStorage.setItem("space-sliders.restored", "1");
+            sessionStorage.setItem("space-sliders.skipSplash", "1");
+            location.reload();
+          }).catch(function () { window.__prefsPending = false; });
+        } catch (e) {}
+      })();
+    </script>
+    <script>
+      // the old name's saves (astral-push.*) move over to the new name once, before anything reads them
+      (function () {
+        try {
+          ["progress.v2", "lang", "trail", "errlog", "run", "errors"].forEach(function (k) {
+            var old = localStorage.getItem("astral-" + "push." + k);
+            if (old !== null && localStorage.getItem("space-sliders." + k) === null) localStorage.setItem("space-sliders." + k, old);
+            if (old !== null) localStorage.removeItem("astral-" + "push." + k);
+          });
+        } catch (e) {}
+      })();
+    </script>
+    <script>
+      /*
+       * Errors from the very first line on (game.js may die before its own watch is set up):
+       * kept in a log that the settings can show. If the game never comes up, the log is shown
+       * at once, with the save, so both can be copied and sent.
+       */
+      (function () {
+        var KEY = "space-sliders.errlog";
+        var log = function (msg, at) {
+          try {
+            var list = JSON.parse(localStorage.getItem(KEY) || "[]");
+            list.push({ t: Date.now(), msg: String(msg).slice(0, 400), at: at || "" });
+            localStorage.setItem(KEY, JSON.stringify(list.slice(-20)));
+          } catch (e) {}
+          (window.__bootErrs = window.__bootErrs || []).push(String(msg).slice(0, 400) + (at ? " (" + at + ")" : ""));
+        };
+        window.__logError = log;
+        window.addEventListener("error", function (e) {
+          log((e.error && e.error.stack) || e.message || "error", (e.filename || "").split("/").pop() + ":" + (e.lineno || 0) + ":" + (e.colno || 0));
+        });
+        window.addEventListener("unhandledrejection", function (e) {
+          var r = e.reason;
+          var m = String((r && (r.stack || r.message || r.name)) || r || "rejection");
+          if (/audio device|NotAllowedError|InvalidStateError/i.test(m)) return;
+          log(m, "promise");
+        });
+        window.addEventListener("load", function () {
+          setTimeout(function () {
+            if (window.SlidersGame) return;
+            var save = "";
+            try { save = localStorage.getItem("space-sliders.progress.v2") || ""; } catch (e) {}
+            var errs = (window.__bootErrs || []).join("\n\n") || "(kļūdas teksts netika noķerts)";
+            var box = document.createElement("div");
+            box.className = "crash-note";
+            box.style.zIndex = "100000";
+            box.innerHTML = '<div class="crash-card"><b>Spēle nevarēja ieslēgties</b><pre></pre><div class="crash-btns"><button type="button" class="crash-copy">Kopēt kļūdu</button><button type="button" class="crash-save">Kopēt saglabājumu</button></div></div>';
+            box.querySelector("pre").textContent = errs;
+            var copy = function (text, btn) {
+              var done = function () { btn.textContent = "Nokopēts ✓"; };
+              if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+            };
+            box.querySelector(".crash-copy").onclick = function () { copy(errs, this); };
+            box.querySelector(".crash-save").onclick = function () { copy(save, this); };
+            document.body.appendChild(box);
+          }, 2500);
+        });
+      })();
+    </script>
+    <link rel="stylesheet" href="assets/fonts/fonts.css">
+    <link rel="stylesheet" href="styles.css">
+    <style>
+      /* the studio's mark, shown before anything else (~10 s): an eye glowing in the dark, the whole hare,
+         back to the eye alone, and out of the dark the lobby dawns */
+      #splash { position: fixed; inset: 0; z-index: 99999; background: #090909; display: grid; place-items: center; animation: spOut 1.5s ease-in 9s forwards; }
+      #splash .sp-in { display: grid; justify-items: center; gap: 4vmin; transform: translateY(-3vh); }
+      #splash .sp-logo { position: relative; width: min(62vmin, 300px); aspect-ratio: 1; }
+      #splash .sp-logo img { position: absolute; inset: 0; width: 100%; height: 100%; clip-path: circle(0% at 54.4% 62.6%); animation: spEye 0.35s ease-out 0.35s forwards, spOpen 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 3.2s forwards, spClose 0.9s ease-in 7.7s forwards; }
+      #splash .sp-glow { position: absolute; left: 54.4%; top: 62.6%; width: 26%; aspect-ratio: 1; margin: -13% 0 0 -13%; border-radius: 50%; background: radial-gradient(circle, rgba(255, 60, 40, 0.95) 0 10%, rgba(255, 20, 30, 0.55) 26%, rgba(255, 0, 20, 0) 68%); opacity: 0; mix-blend-mode: screen; animation: spGlow 9s linear 0.5s forwards; }
+      #splash .sp-ring { position: absolute; left: 49.7%; top: 53.2%; width: 88%; aspect-ratio: 1; margin: -44% 0 0 -44%; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 18px 4px rgba(255, 30, 40, 0.8); opacity: 0; animation: spWave 1s ease-out 3.3s forwards; }
+      #splash .sp-halo { position: absolute; left: 49.7%; top: 53.2%; width: 88%; aspect-ratio: 1; margin: -44% 0 0 -44%; border-radius: 50%; box-shadow: 0 0 60px 6px rgba(236, 0, 20, 0.55); opacity: 0; mix-blend-mode: screen; pointer-events: none; animation: spHalo 2.6s ease-in-out 3.7s 2; }
+      #splash .sp-name { margin: 0; font: 400 clamp(26px, 8.5vmin, 40px) "Bungee", system-ui, sans-serif; letter-spacing: 0.34em; padding-left: 0.34em; color: #fff; display: flex; animation: spFade 0.6s ease-in 7.4s forwards; }
+      #splash .sp-name span { opacity: 0; transform: translateY(0.35em); animation: spLetter 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+      #splash .sp-bar { width: min(44vmin, 210px); height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); overflow: hidden; opacity: 0; animation: spBarIn 0.4s ease-out 4.1s forwards, spFade 0.6s ease-in 7.4s forwards; }
+      #splash .sp-bar i { display: block; height: 100%; background: #ec0014; transform-origin: 0 50%; transform: scaleX(0); animation: spBar 3.1s cubic-bezier(0.5, 0, 0.3, 1) 4.2s forwards; }
+      @keyframes spEye { to { clip-path: circle(3.4% at 54.4% 62.6%); } }
+      @keyframes spOpen { from { clip-path: circle(3.4% at 54.4% 62.6%); } to { clip-path: circle(95% at 54.4% 62.6%); } }
+      @keyframes spGlow { 0% { opacity: 0; transform: scale(0.4); } 4% { opacity: 1; transform: scale(1); } 8% { opacity: 0.35; } 12% { opacity: 1; } 18% { opacity: 0.6; transform: scale(1); } 24% { opacity: 1; transform: scale(2.6); } 36% { opacity: 0.75; transform: scale(1); } 58% { opacity: 1; transform: scale(1.25); } 80% { opacity: 0.7; transform: scale(1); } 100% { opacity: 1; transform: scale(1.2); } }
+      @keyframes spWave { 0% { opacity: 0.9; transform: scale(0.2); } 100% { opacity: 0; transform: scale(1.9); } }
+      @keyframes spHalo { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+      @keyframes spLetter { to { opacity: 1; transform: none; } }
+      @keyframes spBarIn { to { opacity: 1; } }
+      @keyframes spBar { to { transform: scaleX(1); } }
+      @keyframes spOut { to { opacity: 0; visibility: hidden; } }
+      @keyframes spClose { from { clip-path: circle(95% at 54.4% 62.6%); } to { clip-path: circle(3.4% at 54.4% 62.6%); } }
+      @keyframes spFade { to { opacity: 0; } }
+    </style>
+  </head>
+  <body>
+    <div id="splash" aria-hidden="true">
+      <div class="sp-in">
+        <div class="sp-logo"><img alt="" src="assets/brand/andor.webp" draggable="false"><i class="sp-halo"></i><i class="sp-glow"></i><i class="sp-ring"></i></div>
+        <p class="sp-name" id="splashName"></p>
+        <div class="sp-bar"><i></i></div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var s = document.getElementById("splash");
+        // the studio's name, a letter at a time (a name: not a text to translate)
+        "ANDOR".split("").forEach(function (c, i) {
+          var l = document.createElement("span");
+          l.textContent = c;
+          l.style.animationDelay = (4.2 + i * 0.13).toFixed(2) + "s";
+          document.getElementById("splashName").appendChild(l);
+        });
+        var gone = function () { if (s.parentNode) { s.parentNode.removeChild(s); window.dispatchEvent(new Event("splashgone")); } };
+        s.addEventListener("animationend", function (e) { if (e.animationName === "spOut") gone(); });
+        // (the lobby starts its life as the dark lifts, not behind it)
+        s.addEventListener("animationstart", function (e) { if (e.animationName === "spOut") window.dispatchEvent(new Event("splashdawn")); });
+        setTimeout(gone, 11000);
+        // (back from choosing Latvian at the first start: no second splash)
+        try { if (sessionStorage.getItem("space-sliders.skipSplash")) { sessionStorage.removeItem("space-sliders.skipSplash"); gone(); } } catch (e) {}
+        // the web portals: straight into the game (no studio splash), and the language from the browser, not asked
+        var portal = window.SS_PORTAL;
+        if (portal) {
+          gone();
+          try {
+            if (!localStorage.getItem("space-sliders.lang")) {
+              var loc = String((navigator.languages && navigator.languages[0]) || navigator.language || "en").toLowerCase();
+              localStorage.setItem("space-sliders.lang", loc.indexOf("lv") === 0 ? "lv" : "en");
+            }
+          } catch (e) {}
+        }
+        // the very first start: the language, asked once (English unless Latvian is chosen)
+        var asked = null;
+        try { asked = localStorage.getItem("space-sliders.lang"); } catch (e) { asked = "en"; }
+        if (!asked) {
+          var pick = document.createElement("div");
+          pick.className = "lang-first";
+          pick.innerHTML = '<div class="lang-first-card"><b>Choose your language</b><button type="button" data-l="en">English</button><button type="button" data-l="lv">Latviešu</button></div>';
+          // (the first touch after the app opens must count: answered on the finger's lift, not only on "click")
+          var chosen = false;
+          var choose = function (e) {
+            var t = e.target && e.target.closest ? e.target.closest("[data-l]") : null;
+            var l = t && t.getAttribute("data-l");
+            if (!l || chosen) return;
+            chosen = true;
+            try { localStorage.setItem("space-sliders.lang", l); } catch (err) {}
+            if (l === "lv") {
+              try { sessionStorage.setItem("space-sliders.skipSplash", "1"); } catch (err) {}
+              location.reload();
+            } else pick.parentNode && pick.parentNode.removeChild(pick);
+          };
+          pick.addEventListener("pointerup", choose);
+          pick.addEventListener("touchend", choose);
+          pick.addEventListener("click", choose);
+          document.body.appendChild(pick);
+        }
+      })();
+    </script>
+    <!-- Colour glyphs: every colour also has its own shape, so colour is never the only cue. -->
+    <svg class="glyph-defs" aria-hidden="true" focusable="false">
+      <symbol id="g-ember" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6"/></symbol>
+      <symbol id="g-azure" viewBox="0 0 24 24"><path d="M12 3.8 20.2 12 12 20.2 3.8 12Z"/></symbol>
+      <symbol id="g-sol" viewBox="0 0 24 24"><path d="M12 4.2 20.4 18.8H3.6Z"/></symbol>
+      <symbol id="g-nebula" viewBox="0 0 24 24"><rect x="5.4" y="5.4" width="13.2" height="13.2" rx="2"/></symbol>
+      <symbol id="g-aurora" viewBox="0 0 24 24"><path d="M12 3 14.4 9.6 21 12 14.4 14.4 12 21 9.6 14.4 3 12 9.6 9.6Z"/></symbol>
+      <symbol id="i-coin" viewBox="0 0 24 24"><image href="assets/icons/coin.webp" x="0" y="0" width="24" height="24"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#4cf2a1"/><path d="M7 12.4 10.6 16 17.2 8.6" fill="none" stroke="#063d24" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-gem" viewBox="0 0 24 24"><image href="assets/icons/gem.webp" x="0" y="0" width="24" height="24"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8" fill="#123" stroke="currentColor" stroke-width="2"/><path d="M12 13.5V8.5M12 13.5l3.5 2.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M9.5 2.5h5M12 2.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-moves" viewBox="0 0 24 24"><circle cx="16.5" cy="12" r="5" fill="currentColor"/><path d="M2.5 9h6M4 12h5M2.5 15h6" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.75"/></symbol>
+      <symbol id="i-capsule" viewBox="0 0 24 24"><path d="M7 2h10v3c0 3-3 5-3 7s3 4 3 7v3H7v-3c0-3 3-5 3-7S7 8 7 5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 20c0-2 2-3 3-4 1 1 3 2 3 4Z" fill="currentColor"/></symbol>
+      <symbol id="i-pocket" viewBox="0 0 24 24"><path d="M6 8c0-2 2-3 3-3h6c1 0 3 1 3 3l1 10c0 2-2 3-4 3H9c-2 0-4-1-4-3Z" fill="#7b3fd6" stroke="#120c26" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 8c1 2 7 2 8 0" fill="none" stroke="#f1d9ff" stroke-width="1.3" stroke-linecap="round"/><path d="M12 11.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3Z" fill="#ffd23f" stroke="#120c26" stroke-width="0.6"/></symbol>
+      <symbol id="i-lightcore" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff6c8" opacity="0.35"/><path d="M12 2.5 14.2 9.8 21.5 12 14.2 14.2 12 21.5 9.8 14.2 2.5 12 9.8 9.8Z" fill="#ffe27a" stroke="#c98a00" stroke-width="0.8" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="#fff"/></symbol>
+      <symbol id="i-laser" viewBox="0 0 24 24"><image href="assets/balls/special-laser.webp" width="24" height="24"/></symbol>
+      <symbol id="i-tblast" viewBox="0 0 24 24"><image href="assets/balls/special-tblast.webp" width="24" height="24"/></symbol>
+      <symbol id="i-white" viewBox="0 0 24 24"><image href="assets/balls/special-white.webp" width="24" height="24"/></symbol>
+      <symbol id="i-blast" viewBox="0 0 24 24"><image href="assets/balls/special-blast.webp" width="24" height="24"/></symbol>
+      <symbol id="i-chain" viewBox="0 0 24 24"><image href="assets/balls/special-chain.webp" width="24" height="24"/></symbol>
+      <symbol id="i-black" viewBox="0 0 24 24"><image href="assets/balls/black.webp" width="24" height="24"/></symbol>
+      <symbol id="i-fire" viewBox="0 0 24 24"><image href="assets/balls/bomb-red.webp" width="24" height="24"/></symbol>
+      <symbol id="i-receiver" viewBox="0 0 24 24"><path d="M14 9L19 3" stroke="#c8b8ff" stroke-width="1.6" stroke-linecap="round"/><circle cx="19" cy="3" r="1.4" fill="#ff7ae0"/><rect x="3" y="9" width="18" height="12" rx="2.5" fill="#6a4bd6" stroke="#120c26" stroke-width="1.2"/><circle cx="8.5" cy="15" r="3.4" fill="#2a1d5e" stroke="#c8b8ff" stroke-width="1"/><path d="M14 13h4.5M14 15.5h4.5M14 18h3" stroke="#e6deff" stroke-width="1.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-blackdiamond" viewBox="0 0 24 24"><path d="M6 4h12l4 6-10 12L2 10Z" fill="#2a2140" stroke="#9a86d6" stroke-width="1.3" stroke-linejoin="round"/><path d="M2 10h20M9 4l-2 6 5 12 5-12-2-6" fill="none" stroke="#6a5c8f" stroke-width="1"/><path d="M7 7l1.5-2" stroke="#d8ccff" stroke-width="1" stroke-linecap="round"/></symbol>
+      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="12" r="4.5" fill="none" stroke="#c98a52" stroke-width="2.6"/><path d="M12 12h9M17 12v3.5M20 12v2.5" fill="none" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M5 10.5l1 1M9 14l1 .5M14.5 11.5l1 .6" stroke="#6b3f1f" stroke-width="1.2" stroke-linecap="round"/></symbol>
+      <symbol id="i-sands" viewBox="0 0 24 24"><path d="M6 3h12M6 21h12" stroke="#ffcf5a" stroke-width="2.2" stroke-linecap="round"/><path d="M7.5 3.5c0 5 9 5.5 9 8.5s-9 3.5-9 8.5M16.5 3.5c0 5-9 5.5-9 8.5s9 3.5 9 8.5" fill="none" stroke="#ffe7a8" stroke-width="1.5"/><path d="M9.5 7.5h5l-2.5 3Z M8.6 19.5c1-2 2.4-3 3.4-3s2.4 1 3.4 3Z" fill="#ffcf5a"/></symbol>
+      <symbol id="i-crystal" viewBox="0 0 24 24"><path d="M12 2 18 8 12 22 6 8Z" fill="#ff7ae0" stroke="#120c26" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 8h12M12 2v20M9 8l3 14 3-14" fill="none" stroke="#ffd6f4" stroke-width="0.9" stroke-linejoin="round"/></symbol>
+      <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v14M15 6v14" stroke="currentColor" stroke-width="1.5"/><path d="M17 9l2 2m0-2-2 2" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round"/></symbol>
+      <symbol id="i-jolly" viewBox="0 0 24 24"><path d="M4.5 19.5 19.5 6.5M4.5 6.5l15 13" stroke="#120c26" stroke-width="4.6" stroke-linecap="round"/><path d="M4.5 19.5 19.5 6.5M4.5 6.5l15 13" stroke="#f1ecff" stroke-width="2.6" stroke-linecap="round"/><path d="M12 3.2c-3.9 0-6.4 2.5-6.4 5.9 0 2 1 3.4 2.5 4.2v2.9h7.8v-2.9c1.5-.8 2.5-2.2 2.5-4.2 0-3.4-2.5-5.9-6.4-5.9Z" fill="#f1ecff" stroke="#120c26" stroke-width="1.2"/><circle cx="9.6" cy="9.4" r="1.7" fill="#120c26"/><circle cx="14.4" cy="9.4" r="1.7" fill="#120c26"/><path d="M10.2 16.2v-2M12 16.2v-2M13.8 16.2v-2" stroke="#120c26" stroke-width="1"/></symbol>
+      <symbol id="i-nova" viewBox="0 0 24 24"><image href="assets/balls/special-nova.webp" width="24" height="24"/></symbol>
+      <symbol id="g-rainbow" viewBox="0 0 24 24"><image href="assets/balls/special-rainbow.webp" width="24" height="24"/></symbol>
+    </svg>
+
+    <div class="level-veil" id="levelVeil" aria-hidden="true"></div>
+    <main class="app">
+      <header class="hud">
+        <div class="topline">
+          <span class="wordmark">Space Sliders</span>
+          <span class="wallet" aria-label="Maks">
+            <span class="wallet-chip" id="coinChip" title="Monētas"><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="coinCount">0</b></span>
+            <span class="wallet-chip gem" id="gemChip" title="Dimanti"><svg aria-hidden="true"><use href="#i-gem"/></svg><b id="gemCount">0</b></span>
+          </span>
+          <span class="level-pill" id="levelLabel">Līmenis 1</span>
+        </div>
+        <div class="time-row">
+          <!-- the time capsule's place: full when one is aboard, an empty socket when not -->
+          <button class="capsule-slot empty" id="capsuleSlot" type="button" hidden aria-label="Laika kapsula">
+            <img id="capsuleImg" alt="" src="assets/icons/sands-1.webp" />
+            <b id="capsulePct"></b>
+          </button>
+          <div class="timebar" id="timebar" role="timer" aria-label="Atlikušais laiks">
+            <div class="timebar-fill" id="timeFill"></div>
+            <div class="timebar-reserve" id="timeReserve" hidden></div>
+            <span class="timebar-label">Laiks</span>
+            <strong class="timebar-text" id="timeText">60</strong>
+          </div>
+        </div>
+        <!-- the arena: the two fighters big in the top corners, their points and moves, the round between them, the time line under them -->
+        <div class="arena-hud" id="arenaHud" hidden>
+          <div class="arena-side me" id="arenaMe">
+            <img class="arena-face" id="arenaMeFace" alt="" />
+            <b class="arena-name" id="arenaMeName">Brūss</b>
+            <strong class="arena-points" id="arenaMePoints">0</strong>
+            <span class="arena-moves" id="arenaMeMoves"></span>
+          </div>
+          <div class="arena-mid">
+            <span class="arena-round" id="arenaRound">1/5</span>
+            <span class="arena-turn" id="arenaTurn">Tavs gājiens</span>
+          </div>
+          <div class="arena-side foe" id="arenaFoe">
+            <img class="arena-face" id="arenaFoeFace" alt="" />
+            <b class="arena-name" id="arenaFoeName"></b>
+            <strong class="arena-points" id="arenaFoePoints">0</strong>
+            <span class="arena-moves" id="arenaFoeMoves"></span>
+            <span class="arena-slot foe-slot" id="arenaFoeSlot" hidden><svg aria-hidden="true"><use href="#g-rainbow"/></svg></span>
+          </div>
+          <!-- the turn's time: the whole width, right above the balls -->
+          <div class="arena-clock"><i id="arenaClockFill"></i></div>
+        </div>
+        <div class="stats" role="group" aria-label="Spēles statuss">
+          <div class="stat stat-shots" id="shotsStat">
+            <span class="stat-label" id="shotsLabel">Šāvieni</span>
+            <strong id="shots">0</strong>
+            <div class="energy" aria-hidden="true"><i id="energyFill"></i></div>
+          </div>
+          <div class="stat stat-cores">
+            <span class="stat-label" id="coresLabel">Kodoli</span>
+            <strong id="cores">0</strong>
+            <div class="core-dots" id="coreDots" aria-hidden="true"></div>
+            <div class="wave-badge" id="waveBadge" hidden><span class="wave-word">Vilnis</span><b id="waveNo">1/3</b><span class="wave-pips" id="wavePips" aria-hidden="true"></span></div>
+          </div>
+          <div class="stat stat-boss" id="bossStat">
+            <span class="stat-label" id="bossName">Boss</span>
+            <strong id="bossValue">0</strong>
+            <div class="boss-meter" aria-hidden="true"><i id="bossFill"></i></div>
+          </div>
+          <div class="stat stat-score">
+            <span class="stat-label" id="scoreLabel">Punkti</span>
+            <strong id="score">0</strong>
+            <span class="mult-badge" id="multBadge" hidden title="Sērijas reizinātājs">×2</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="stage">
+        <div id="board" class="board" tabindex="0" role="application"
+             aria-label="Spēles laukums. Bultiņas izvēlas palaidēju, Enter šauj."></div>
+        <div class="hold-tray" id="holdTray" role="group" aria-label="Kuģa krātuve (taustiņš B)"></div>
+        <!-- the arena: our special waiting, big under the field (the place is kept, nothing moves when it comes) -->
+        <div class="arena-special"><button class="arena-slot" id="arenaMeSlot" type="button" hidden aria-label="Speciālā bumba: paņemt rokā"><svg aria-hidden="true"><use href="#g-rainbow"/></svg></button></div>
+        <p id="message" class="message" role="status" aria-live="polite"></p>
+        <!-- the gift chest: how many pirate ships the digging has called -->
+        <div class="greed-badge" id="greedBadge" hidden aria-live="polite"><svg aria-hidden="true"><use href="#i-jolly"/></svg><b id="greedCount">×2</b><span>Pirāti tuvojas</span></div>
+        <!-- before a room: what it counts (time or moves), what to do in it, a tip; it waits for "Aiziet!" -->
+        <div class="room-intro" id="roomIntro" hidden role="dialog" aria-labelledby="roomIntroTitle">
+          <div class="room-intro-card">
+            <p class="room-intro-title" id="roomIntroTitle"></p>
+            <div class="room-intro-kind" id="roomIntroKind">
+              <span class="room-intro-pic" id="roomIntroPic"></span>
+              <div><em id="roomIntroWord"></em><b id="roomIntroCount"></b></div>
+            </div>
+            <div class="room-intro-goal" id="roomIntroGoal"></div>
+            <div class="room-intro-tip" id="roomIntroTip"></div>
+            <button class="btn primary room-intro-go" id="roomIntroGo" type="button">Aiziet!</button>
+          </div>
+        </div>
+      </section>
+
+      <nav class="toolbar" aria-label="Darbības">
+        <button id="menuBtn" class="tool icon-only" type="button" aria-label="Karte">
+          <img class="tool-pic" src="assets/ui/btn-map.webp" alt="" />
+        </button>
+        <button id="restartBtn" class="tool icon-only" type="button" aria-label="Vēlreiz">
+          <img class="tool-pic" src="assets/ui/btn-restart.webp" alt="" />
+          <span class="arena-word">Padoties</span>
+        </button>
+        <!-- puzzles: the last ball back into its launcher -->
+        <button id="undoBtn" class="tool undo-tool icon-only" type="button" aria-label="Atpakaļ" hidden>
+          <img class="tool-pic" src="assets/ui/btn-undo.webp" alt="" />
+          <span id="undoLabel" hidden></span>
+        </button>
+      </nav>
+    </main>
+
+    <div id="menuSheet" class="sheet" hidden>
+      <div class="sheet-card menu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+        <h2 id="menuTitle">Iestatījumi</h2>
+        <h3 class="menu-sub">Valoda</h3>
+        <div class="segmented" id="langPicker" role="radiogroup" aria-label="Valoda">
+          <button type="button" role="radio" data-lang="lv">Latviešu</button>
+          <button type="button" role="radio" data-lang="en">English</button>
+        </div>
+        <h3 class="menu-sub">Skaņa</h3>
+        <div class="toggles">
+          <button id="sfxToggle" class="toggle" type="button" aria-pressed="true">Efekti <b>Ieslēgti</b></button>
+          <button id="musicToggle" class="toggle" type="button" aria-pressed="true">Mūzika <b>Ieslēgta</b></button>
+          <button id="feelToggle" class="toggle" type="button" aria-pressed="true">Vibrācija <b>Ieslēgta</b></button>
+        </div>
+        <div class="toggles store-row">
+          <button id="privacyBtn" class="toggle" type="button" hidden>Privātuma <b>iestatījumi</b></button>
+          <button id="restoreBtn" class="toggle" type="button" hidden>Atjaunot <b>pirkumus</b></button>
+        </div>
+        <h3 class="menu-sub">Mērķēšanas palīgs</h3>
+        <p class="menu-note" id="assistNote"></p>
+        <div class="segmented" id="assistPicker" role="radiogroup" aria-label="Mērķēšanas palīgs">
+          <button type="button" role="radio" data-assist="auto">Auto</button>
+          <button type="button" role="radio" data-assist="full">Pilns</button>
+          <button type="button" role="radio" data-assist="light">Viegls</button>
+          <button type="button" role="radio" data-assist="off">Izslēgts</button>
+        </div>
+        <h3 class="menu-sub">Progress</h3>
+        <button id="codeBtn" class="btn primary code-btn" type="button">Progresa kods</button>
+        <p class="menu-note">Sāc kartes ceļojumu no 1. līmeņa. Monētas, dimanti, krātuve un puzles paliek.</p>
+        <button id="resetBtn" class="btn secondary reset-btn" type="button">Sākt spēli no jauna</button>
+        <button class="sheet-close" type="button" data-close aria-label="Aizvērt">✕</button>
+      </div>
+    </div>
+
+    <div id="realmScreen" class="realm-screen" hidden role="dialog" aria-modal="true" aria-labelledby="realmTitle">
+      <header class="realm-top">
+        <h2 id="realmTitle">Gaismas sektors</h2>
+        <b id="realmCount" class="realm-count">0/1</b>
+      </header>
+      <svg id="realmMap" class="realm-map" viewBox="0 0 360 500" aria-label="Gaismas sektora karte"></svg>
+      <p id="realmHint" class="realm-hint"></p>
+      <button id="realmBack" class="btn secondary realm-back" type="button">Atpakaļ uz karti</button>
+    </div>
+    <div id="teleport" class="teleport" hidden aria-hidden="true"></div>
+
+    <div id="mapScreen" class="map-screen" hidden role="dialog" aria-modal="true" aria-labelledby="mapTitle">
+      <header class="map-top">
+        <h2 id="mapTitle">Zvaigžņu karte</h2>
+        <span class="wallet">
+          <span class="wallet-chip" title="Monētas"><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="mapCoin">0</b></span>
+          <span class="wallet-chip gem" title="Dimanti"><svg aria-hidden="true"><use href="#i-gem"/></svg><b id="mapGem">0</b></span>
+        </span>
+      </header>
+      <section class="map-summary" id="mapSummary" hidden aria-live="polite"><h3></h3><ul></ul></section>
+      <div class="map-scroll"></div>
+      <button id="mapSpeed" class="map-speed" type="button" aria-label="Turi, lai lidotu ātrāk">⏩</button>
+      <footer class="map-bottom">
+        <p class="map-record" id="mapRecord"></p>
+        <div class="map-actions">
+          <button id="mapMenuBtn" class="btn secondary with-pic icon-only" type="button" aria-label="Lobijs"><img class="btn-pic" src="assets/ui/btn-lobby.webp" alt="" /></button>
+          <button id="mapShopBtn" class="btn secondary with-pic icon-only" type="button" aria-label="Garāža"><img class="btn-pic" src="assets/ui/btn-garage.webp" alt="" /></button>
+        </div>
+      </footer>
+    </div>
+
+    <div id="lobbyScreen" class="lobby-screen" hidden role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
+      <header class="lobby-top">
+        <h1 id="lobbyTitle" class="lobby-title"><img src="assets/brand/logo.webp" alt="Space Sliders" /></h1>
+        <span class="wallet">
+          <span class="wallet-chip" title="Monētas"><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="lobbyCoin">0</b></span>
+          <span class="wallet-chip gem" title="Dimanti"><svg aria-hidden="true"><use href="#i-gem"/></svg><b id="lobbyGem">0</b></span>
+        </span>
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Iestatījumi">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 4.6-1.9.4a6.9 6.9 0 0 1-.7 1.7l1.1 1.6-1.6 1.6-1.6-1.1a6.9 6.9 0 0 1-1.7.7l-.4 1.9h-2.2l-.4-1.9a6.9 6.9 0 0 1-1.7-.7l-1.6 1.1-1.6-1.6 1.1-1.6a6.9 6.9 0 0 1-.7-1.7l-1.9-.4v-2.2l1.9-.4c.2-.6.4-1.2.7-1.7L5.6 6.2l1.6-1.6 1.6 1.1c.5-.3 1.1-.5 1.7-.7l.4-1.9h2.2l.4 1.9c.6.2 1.2.4 1.7.7l1.6-1.1 1.6 1.6-1.1 1.6c.3.5.5 1.1.7 1.7l1.9.4Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+        </button>
+      </header>
+      <!-- Brūss's path: every point ever scored climbs it; a step reached is a gift to take (it blinks) -->
+      <button id="pathChip" class="path-chip" type="button"><i class="path-badge"></i><span class="path-bar"><i id="pathFill"></i><b id="pathText">0/0</b></span></button>
+      <div class="lobby-room" id="lobbyRoom" data-ship="rattler" aria-hidden="true">
+        <!-- the view out of the window (behind the room picture, seen through its glass) -->
+        <div class="room-view">
+          <div class="view-stars"></div>
+          <img class="view-planet" src="assets/view/planet.webp" alt="" />
+          <!-- the sector's own far thing (its star, its sun…): behind everything that flies past -->
+          <img class="view-obj" id="viewObj" alt="" hidden />
+          <i class="view-shooting"></i>
+          <!-- far off, behind everything (big things, far away): the one-eyed monster of the map, drifting -->
+          <img class="view-monster" src="assets/view/obj/obj-09.webp" alt="" />
+          <!-- a place from the map, when our ship stands close to it (a shop, a mine, a chest, the king's base…) -->
+          <img class="view-near" id="viewNear" alt="" hidden />
+          <!-- a dogfight: first the red pirate chases one of ours, firing; then back the other way, the red one running -->
+          <div class="view-fight">
+            <img class="view-ship a" src="assets/view/ship-good.webp" alt="" />
+            <img class="view-ship b" src="assets/view/ship-pirate.webp" alt="" />
+            <i class="view-laser l1"></i><i class="view-laser l2"></i>
+          </div>
+          <div class="view-fight back">
+            <img class="view-ship a" src="assets/view/ship-pirate.webp" alt="" />
+            <img class="view-ship b" src="assets/view/ship-good.webp" alt="" />
+            <i class="view-laser l1"></i><i class="view-laser l2"></i>
+          </div>
+          <!-- a cow, floating through space in her helmet -->
+          <img class="view-cow" src="assets/view/cow.webp" alt="" />
+          <!-- a flying saucer with its little pilot; now and then its beam comes on -->
+          <div class="view-ufo">
+            <img class="beam" src="assets/view/beam.webp" alt="" />
+            <img class="saucer" src="assets/view/ufo.webp" alt="" />
+          </div>
+          <!-- the sector's own passers-by -->
+          <img class="view-act ice" src="assets/view/act-ice.webp" alt="" />
+          <img class="view-act patrol" src="assets/view/act-patrol.webp" alt="" />
+          <img class="view-act pirate" src="assets/view/act-pirate.webp" alt="" />
+          <img class="view-act light" src="assets/view/act-light.webp" alt="" />
+          <img class="view-act monster" src="assets/view/act-monster.webp" alt="" />
+          <!-- the sector's own thing drifting past (the user's pictures, one per sector) -->
+        </div>
+        <img class="room-bg" id="lobbyRoomImg" alt="" />
+        <!-- what the ship has: the artifacts in use and bought things on the shelves, the gold on the floor -->
+        <div class="room-things" id="roomThings"></div>
+        <!-- after the end: old Brūss in the room instead, busy with something -->
+        <div class="room-oldbruss">
+          <div class="ob-scene">
+            <img class="ob-body" src="assets/lobby/oldbruss/body.webp" alt="" />
+            <img class="ob-head normal" src="assets/lobby/oldbruss/head-normal.webp" alt="" />
+            <img class="ob-head wtf" src="assets/lobby/oldbruss/head-wtf.webp" alt="" />
+            <img class="ob-head aim" src="assets/lobby/oldbruss/head-aim.webp" alt="" />
+            <div class="ob-skel"><div class="ob-skelframe"><img src="assets/lobby/oldbruss/skeleton-body.webp" alt="" /><img src="assets/lobby/oldbruss/skeleton-arms-lowered.webp" alt="" /></div></div>
+            <img class="ob-arms" src="assets/lobby/oldbruss/arms-rifle.webp" alt="" />
+            <div class="ob-gunfx"><img class="ob-flash" src="assets/lobby/oldbruss/muzzle-flash.webp" alt="" /><img class="ob-laser" src="assets/lobby/oldbruss/laser.webp" alt="" /></div>
+            <img class="ob-hit1" src="assets/lobby/oldbruss/impact-1.webp" alt="" />
+            <img class="ob-hit2" src="assets/lobby/oldbruss/impact-2.webp" alt="" />
+            <i class="ob-scan"></i>
+            <i class="ob-line"></i>
+            <img class="ob-drone" src="assets/lobby/oldbruss/medical-drone.webp" alt="" />
+          </div>
+        </div>
+        <div class="room-bruss">
+          <img class="bruss-sleep" src="assets/lobby/bruss-sleep.webp" alt="" />
+          <img class="room-bubble" src="assets/lobby/bruss-bubble.webp" alt="" />
+          <!-- lost three times in a row: hiding under a blanket; a medical drone comes, X-rays the lump, finds him alive, goes -->
+          <div class="bruss-hide">
+            <img class="bh bh-blanket-body" src="assets/lobby/hide/blanket-body.webp" alt="" style="left:0.66%;top:34.26%;width:99.08%" />
+            <img class="bh bh-tail" src="assets/lobby/hide/tail.webp" alt="" style="left:63.29%;top:69.11%;width:30.53%" />
+            <!-- (over the tail too: it is X-rayed with the rest) the beam's band: a window moving across, the X-ray standing still behind it -->
+            <div class="bh-scanwin"><div class="bh-scanframe"><img class="bh bh-xray" src="assets/lobby/hide/xray.webp" alt="" style="left:0.79%;top:34.26%;width:98.95%" /></div></div>
+            <img class="bh bh-ear" src="assets/lobby/hide/ear.webp" alt="" style="left:15.92%;top:35.05%;width:11.97%" />
+            <img class="bh bh-raindrops" src="assets/lobby/hide/raindrops.webp" alt="" style="left:30.13%;top:28.32%;width:12.76%" />
+            <img class="bh bh-rain-cloud" src="assets/lobby/hide/rain-cloud.webp" alt="" style="left:34.87%;top:16.83%;width:26.84%" />
+            <img class="bh bh-scan-beam" src="assets/lobby/hide/scan-beam.webp" alt="" style="left:30.66%;top:31.29%;width:41.45%" />
+            <img class="bh bh-drone" src="assets/lobby/hide/drone.webp" alt="" style="left:65.53%;top:10.3%;width:17.89%" />
+          </div>
+          <!-- awake on the couch, eating from a tin… and something in the tin is reaching for his fork -->
+          <div class="bruss-eat">
+            <img class="be be-body-base" src="assets/lobby/eat/body-base.webp" alt="" style="left:1.37%;top:0.78%;width:97.85%" />
+            <img class="be be-eyes-idle" src="assets/lobby/eat/eyes-idle.webp" alt="" style="left:22.79%;top:15.82%;width:21.61%" />
+            <img class="be be-eyes-blink" src="assets/lobby/eat/eyes-blink.webp" alt="" style="left:23.5%;top:13.77%;width:20.7%" />
+            <img class="be be-mouth-chew" src="assets/lobby/eat/mouth-chew.webp" alt="" style="left:31.84%;top:26.66%;width:10.87%" />
+            <img class="be be-mouth-open" src="assets/lobby/eat/mouth-open.webp" alt="" style="left:32.55%;top:27.73%;width:8.01%" />
+            <img class="be be-can-paw" src="assets/lobby/eat/can-paw.webp" alt="" style="left:48.44%;top:40.62%;width:20.44%" />
+            <img class="be be-tentacle-up" src="assets/lobby/eat/tentacle-up.webp" alt="" style="left:50.98%;top:44.43%;width:3.91%" />
+            <img class="be be-tentacle-reach" src="assets/lobby/eat/tentacle-reach.webp" alt="" style="left:44.73%;top:36.04%;width:10.55%" />
+            <img class="be be-fork-paw" src="assets/lobby/eat/fork-paw.webp" alt="" style="left:21.94%;top:28.32%;width:15.69%" />
+          </div>
+        </div>
+        <!-- Brūss at the window: breathes on the glass and writes on it with a claw (the text is the game's) -->
+        <div class="bruss-win" aria-hidden="true">
+          <!-- (mirrored: his writing paw on the left, so the writing, read left to right, ends at his claw) -->
+          <!-- the fogged glass beside his claw: the writing is clear glass wiped through the fog -->
+          <div class="win-note" id="winNote"><div class="win-ink" id="winInk"></div></div>
+          <div class="bw-cat">
+            <img class="bw bw-tail" src="assets/lobby/window/tail.webp" alt="" style="left:31.64%;top:57.91%;width:22.14%" />
+            <img class="bw bw-body" src="assets/lobby/window/body-headless.webp" alt="" style="left:28.78%;top:19.04%;width:34.57%" />
+            <img class="bw bw-head-back" src="assets/lobby/window/head-back.webp" alt="" style="left:35.81%;top:0.2%;width:24.09%" />
+            <img class="bw bw-head-glance" src="assets/lobby/window/head-glance.webp" alt="" style="left:35.81%;top:0.2%;width:24.09%" />
+            <img class="bw bw-paw" src="assets/lobby/window/writing-paw.webp" alt="" style="left:55.01%;top:2.44%;width:14.26%" />
+          </div>
+        </div>
+        <div class="room-pablo">
+          <img src="assets/lobby/pablo-1.webp" alt="" />
+          <img class="room-fins" src="assets/lobby/pablo-2.webp" alt="" />
+          <!-- Pablo's moods (the user's frames, the bowl drawn with him): playing dead, the piranha, the money king -->
+          <div class="pablo-act">
+            <img class="pa pa-dead pa-dead-00" src="assets/lobby/pablo/dead-00.webp" alt="" />
+            <img class="pa pa-dead pa-dead-01" src="assets/lobby/pablo/dead-01.webp" alt="" />
+            <img class="pa pa-dead pa-dead-02" src="assets/lobby/pablo/dead-02.webp" alt="" />
+            <img class="pa pa-piranha pa-piranha-00" src="assets/lobby/pablo/piranha-00.webp" alt="" />
+            <img class="pa pa-piranha pa-piranha-01" src="assets/lobby/pablo/piranha-01.webp" alt="" />
+            <img class="pa pa-piranha pa-piranha-02" src="assets/lobby/pablo/piranha-02.webp" alt="" />
+            <img class="pa pa-king pa-king-00" src="assets/lobby/pablo/king-00.webp" alt="" />
+            <img class="pa pa-king pa-king-01" src="assets/lobby/pablo/king-01.webp" alt="" />
+            <img class="pa pa-king pa-king-02" src="assets/lobby/pablo/king-02.webp" alt="" />
+            <img class="pa pa-king pa-king-03" src="assets/lobby/pablo/king-03.webp" alt="" />
+            <i class="pa-bubble"></i>
+          </div>
+        </div>
+      </div>
+      <!-- once a day: a free chest for an ad -->
+      <button id="lobbyAdChest" class="lobby-ad-chest" type="button" hidden aria-label="Bezmaksas lāde"><img src="assets/icons/loot-chest.webp" alt="" /><span>▶</span></button>
+      <section class="lobby-hero">
+        <p class="lobby-sector" id="lobbySector"></p>
+        <button id="lobbyPlayBtn" class="lobby-play" type="button" aria-label="Lidot">
+          <img class="play-pic" src="assets/ui/btn-map.webp" alt="" /><span id="lobbyNext"></span>
+        </button>
+      </section>
+      <nav class="lobby-tiles" aria-label="Lobijs">
+        <button id="garageTile" class="lobby-tile tile-garage" type="button" aria-label="Garāža">
+          <img class="tile-pic" src="assets/ui/btn-garage.webp" alt="" />
+          <img class="tile-ship" id="garageShip" alt="" hidden />
+        </button>
+        <button id="gemShopTile" class="lobby-tile tile-shop" type="button" aria-label="Veikals">
+          <img class="tile-pic" src="assets/ui/btn-shop.webp" alt="" />
+        </button>
+        <button id="puzzleTile" class="lobby-tile tile-puzzle" type="button" aria-label="Puzles">
+          <img class="tile-pic" src="assets/ui/btn-puzzle.webp" alt="" />
+        </button>
+        <button id="arenaTile" class="lobby-tile tile-arena locked" type="button" aria-label="Arēna">
+          <img class="tile-pic" src="assets/ui/btn-arena.webp" alt="" />
+        </button>
+      </nav>
+    </div>
+
+    <div id="mineSheet" class="sheet" hidden>
+      <div class="sheet-card menu shop" role="dialog" aria-modal="true" aria-labelledby="mineTitle">
+        <p class="result-kicker">Raktuves</p>
+        <h2 id="mineTitle">Raktuves</h2>
+        <!-- the mine's lobby: the crystal in the middle powers the three shafts -->
+        <div class="mine-lobby">
+          <div class="mine-crystal" id="mineCrystal" aria-hidden="true">
+            <img src="assets/mine/lobby.webp" alt="" />
+            <!-- the keeper in the corner: dozing while every shaft rests, awake when there is work -->
+            <img class="mine-keeper" id="mineKeeper" src="assets/cast/keeper-coffee.webp" alt="" />
+          </div>
+          <b class="mine-charge" id="mineCharge" title="Kristāla lādiņš">30/30</b>
+          <button class="btn primary mine-refill" id="mineRefill" type="button" hidden>Ielikt jaunu kristālu</button>
+          <div class="shaft-list" id="mineList"></div>
+        </div>
+        <button class="sheet-close" type="button" data-close aria-label="Aizvērt">✕</button>
+      </div>
+    </div>
+
+    <div id="puzzleSheet" class="sheet" hidden>
+      <div class="sheet-card menu" role="dialog" aria-modal="true" aria-labelledby="puzzleTitle">
+        <h2 id="puzzleTitle">Puzles</h2>
+        <p class="menu-note">Bez laika, ar tieši tik šāvieniem, cik vajag pareizajam risinājumam. Pirmais atrisinājums dod balvu.</p>
+        <div id="levelGrid" class="level-grid"></div>
+        <button class="sheet-close" type="button" data-close aria-label="Aizvērt">✕</button>
+      </div>
+    </div>
+
+    <div id="pathSheet" class="sheet path-sheet" hidden>
+      <div class="path-card" role="dialog" aria-modal="true" aria-labelledby="pathTitle">
+        <div class="path-head">
+          <img class="path-bruss" src="assets/cast/bruss-sly.webp" alt="" />
+          <div><h2 id="pathTitle"></h2><p id="pathTotal"></p></div>
+          <button class="sheet-close" type="button" data-close aria-label="Aizvērt">✕</button>
+        </div>
+        <div class="path-list" id="pathList"></div>
+      </div>
+    </div>
+
+    <div id="gemShopSheet" class="sheet" hidden>
+      <div class="sheet-card menu shop gem-shop" role="dialog" aria-modal="true" aria-labelledby="gemShopTitle">
+        <h2 id="gemShopTitle" class="shop-title">Veikals</h2>
+        <div class="shop-wallet"><span class="pill coin"><img alt="" src="assets/icons/coin.webp" /><b id="gemShopCoins">0</b></span><span class="pill gem"><img alt="" src="assets/icons/gem.webp" /><b id="gemShopGems">0</b></span></div>
+        <!-- the premium ship (real money) -->
+        <section class="shop-premium" id="shopPremium"></section>
+        <!-- the wheel of luck: one free spin a day, a few more for an ad -->
+        <section class="wheel-box" id="wheelBox">
+          <h3 class="wheel-title">Laimes rats</h3>
+          <div class="wheel-wrap">
+            <div class="wheel" id="wheel"></div>
+            <span class="wheel-pin" aria-hidden="true"></span>
+            <span class="wheel-hub" aria-hidden="true"></span>
+          </div>
+          <button class="wheel-btn" id="wheelBtn" type="button"></button>
+          <p class="wheel-note" id="wheelNote"></p>
+        </section>
+        <div class="shop-list" id="gemShopList"></div>
+        <button class="sheet-close" type="button" data-close aria-label="Aizvērt">✕</button>
+      </div>
+    </div>
+
+    <div id="shopSheet" class="sheet" hidden>
+      <div class="sheet-card menu shop" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+        <p class="result-kicker" id="garageKicker">Tavs kuģis</p>
+        <h2 id="shopTitle">Garāža</h2>
+        <p class="station-purse"><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="shopCoins">0</b><svg aria-hidden="true"><use href="#i-gem"/></svg><b id="shopGems" class="gems">0</b></p>
+        <!-- the ship's own lobby: the ship, and a place for everything it carries; an empty place leads to the big shop -->
+        <div class="ship-strip" id="shipStrip"></div>
+        <section class="ship-bay" id="shipBay"></section>
+        <!-- what the ship carries and what we found: two big doors, each opens its own page -->
+        <!-- who we are (pirate, hunter, gladiator): right on the garage's own screen -->
+        <div class="garage-status" id="garageStatus" hidden></div>
+        <div class="garage-tiles">
+          <button class="garage-tile" id="garageArsenalBtn" type="button"><span class="gt-pic" id="garageArsenalPic"></span><b>Arsenāls</b><small id="garageArsenalSum"></small></button>
+          <button class="garage-tile" id="garageArtBtn" type="button"><span class="gt-pic" id="garageArtPic"></span><b>Artefakti</b><small id="garageArtSum"></small></button>
+          <!-- the ship's log: everything we have lived through and everyone we have talked to, filled in as we go -->
+          <button class="garage-tile book" id="garageBookBtn" type="button"><b>Kuģa žurnāls</b><small>Viss, ko esam piedzīvojuši</small></button>
+        </div>
+        <div class="garage-panel" id="garagePanel" hidden>
+          <button class="garage-panel-back" id="garagePanelBack" type="button" aria-label="Atpakaļ"></button>
+          <h3 class="garage-panel-title" id="garagePanelTitle"></h3>
+          <div class="garage-arsenal" id="garageArsenal"></div>
+          <div class="art-row" id="shipList"></div>
+          <div class="garage-book" id="garageBook"></div>
+        </div>
+        <button class="sheet-close" type="button" data-close aria-label="Aizvērt">✕</button>
+      </div>
+    </div>
+
+    <div id="stationSheet" class="sheet" hidden>
+      <div class="sheet-card menu shop station" role="dialog" aria-modal="true" aria-labelledby="stationTitle">
+        <p class="result-kicker" id="stationKicker">Veikals</p>
+        <h2 id="stationTitle">Tirgotāja stacija</h2>
+        <p class="station-purse" title="Monētas"><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="stationCoins">0</b></p>
+        <p class="menu-note station-note" id="stationNote" hidden></p>
+        <div class="station-grid" id="stationList"></div>
+        <button class="station-retry" id="stationRetry" type="button" hidden>Vēlreiz izmēģināt slazdu?</button>
+        <!-- the merchant at the bottom, big, behind his counter: he has a word for everything -->
+        <div class="merchant">
+          <p class="merchant-say" id="stationSay" aria-live="polite"></p>
+          <img class="merchant-face" id="merchantFace" alt="" />
+        </div>
+        <button class="sheet-close" type="button" data-close aria-label="Aizvērt">✕</button>
+      </div>
+    </div>
+
+    <div id="comic" class="comic" hidden role="dialog" aria-modal="true" aria-label="Saruna">
+      <div class="comic-stage">
+        <img class="comic-face side-left" id="comicLeft" alt="" />
+        <img class="comic-face side-right" id="comicRight" alt="" />
+      </div>
+      <div class="comic-panel" id="comicPanel">
+        <p class="comic-name" id="comicName"></p>
+        <p class="comic-text" id="comicText"></p>
+        <div class="comic-choices" id="comicChoices" hidden></div>
+        <span class="comic-next" id="comicNext" aria-hidden="true"></span>
+      </div>
+      <button class="comic-skip" id="comicSkip" type="button">Izlaist</button>
+    </div>
+
+    <!-- the time or the moves ran out: a few more, for diamonds -->
+    <div id="continueSheet" class="sheet" hidden>
+      <div class="sheet-card result continue-card" role="dialog" aria-modal="true" aria-labelledby="continueTitle">
+        <svg class="continue-icon" aria-hidden="true"><use id="continueIcon" href="#i-clock"/></svg>
+        <h2 id="continueTitle"></h2>
+        <!-- the offer does not wait for ever: the ring runs down, then it gives up by itself -->
+        <div class="continue-count" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle class="cc-track" cx="60" cy="60" r="52"/><circle class="cc-ring" id="continueRing" cx="60" cy="60" r="52"/></svg>
+          <b id="continueNum">5</b>
+        </div>
+        <div class="result-actions">
+          <button id="continueNo" class="btn secondary" type="button"></button>
+          <button id="continueYes" class="btn primary" type="button"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- the arena (sector 5): pick a fighter -->
+    <div id="arenaSheet" class="sheet" hidden>
+      <div class="sheet-card result arena-card" role="dialog" aria-modal="true" aria-labelledby="arenaTitle">
+        <button id="arenaMapTop" class="arena-map-top" type="button" aria-label="Karte"><img src="assets/ui/btn-map.webp" alt="" /></button>
+        <!-- the training: the bar's robot, top right (glows until tried once) -->
+        <button id="arenaTrainTop" class="arena-train-top" type="button" aria-label="Treniņš"><img src="assets/cast/bartender-face.webp" alt="" /></button>
+        <p class="result-kicker">Arēna</p>
+        <h2 id="arenaTitle">Izvēlies pretinieku</h2>
+        <p class="arena-purse"><svg aria-hidden="true"><use href="#i-coin"/></svg><b id="arenaPurse">0</b></p>
+        <p class="quest-text arena-note" id="arenaNote" aria-live="polite"></p>
+        <div class="arena-list" id="arenaList"></div>
+        <p class="quest-text arena-rules">Kopīgs laukums, 3 raundi. Šauj, kamēr spridzini: 3 garām vai pusminūte, un gājiens pāriet. Uzvar, kam vairāk punktu.</p>
+        <p class="quest-text arena-stake">Likme ir tikpat liela kā balva: uzvari – saņem abas, zaudē – likme zūd.</p>
+        <div class="result-actions">
+          <button id="arenaClose" class="btn secondary" type="button">Atpakaļ</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="storySheet" class="sheet" hidden>
+      <div class="sheet-card result quest-card story-card" role="dialog" aria-modal="true" aria-labelledby="storyTitle">
+        <p class="result-kicker" id="storyKicker"></p>
+        <img class="story-art" id="storyArt" alt="" hidden />
+        <h2 id="storyTitle"></h2>
+        <p class="quest-text story-say" id="storyText"></p>
+        <div class="result-actions">
+          <button id="storyNo" class="btn secondary" type="button"></button>
+          <button id="storyYes" class="btn primary" type="button"></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- after a level: what was won, counted in one line at a time -->
+    <div class="tally" id="tally" role="dialog" aria-modal="true" aria-labelledby="tallyTitle" hidden>
+      <div class="tally-card">
+        <p class="tally-kicker" id="tallyKicker"></p>
+        <h2 class="tally-title" id="tallyTitle"></h2>
+        <ul class="tally-lines" id="tallyLines"></ul>
+        <button class="btn primary tally-go" id="tallyGo" type="button">Turpināt</button>
+      </div>
+    </div>
+
+    <div id="resultSheet" class="sheet" hidden>
+      <div class="sheet-card result" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+        <p class="result-kicker" id="resultKicker"></p>
+        <h2 id="resultTitle"></h2>
+        <div class="result-meter" id="resultMeter" hidden>
+          <div class="result-meter-track"><i id="resultMeterFill"></i><i class="result-meter-new" id="resultMeterNew"></i></div>
+          <p class="result-meter-text" id="resultMeterText"></p>
+        </div>
+        <dl class="result-lines" id="resultLines"></dl>
+        <div class="result-actions">
+          <button id="resultSecondary" class="btn secondary" type="button"></button>
+          <button id="resultPrimary" class="btn primary" type="button"></button>
+        </div>
+      </div>
+    </div>
+
+    <script src="src/data/lang-en.js"></script>
+    <script src="src/i18n.js"></script>
+    <script src="src/core/rules.js"></script>
+    <script src="src/data/puzzles.js"></script>
+    <script src="src/data/levels.js"></script>
+    <script src="src/data/sectors.js"></script>
+    <script src="src/audio/sound.js"></script>
+    <script src="src/audio/feel.js"></script>
+    <script src="src/ui/gl-sprites.js"></script>
+    <script src="src/ui/space-bg.js"></script>
+    <script src="src/ui/fx.js"></script>
+    <script src="src/ui/ball-canvas.js"></script>
+    <script src="src/ui/board-view.js"></script>
+    <script src="src/ui/star-map.js"></script>
+    <script src="src/data/story.js"></script>
+    <script src="game.js"></script>
+  </body>
+</html>
