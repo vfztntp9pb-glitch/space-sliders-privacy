@@ -3154,35 +3154,40 @@
     }
 
     function activate(target) {
-      const own = target.closest?.("[data-ship]");
+      // (only places on the map itself: the page's body carries data-portal too – the web portal it runs on)
+      const at = (sel) => {
+        const n = target.closest?.(sel);
+        return n && scroller.contains(n) ? n : null;
+      };
+      const own = at("[data-ship]");
       if (own && onShip && !own.classList.contains("flying")) return onShip(), true;
-      const bp = target.closest?.("[data-blackportal]");
+      const bp = at("[data-blackportal]");
       if (bp && onBlackPortal) return onBlackPortal(bp.dataset.blackportal), true;
-      const precinctEl = target.closest?.("[data-precinct]");
+      const precinctEl = at("[data-precinct]");
       if (precinctEl && onPrecinct) return onPrecinct(precinctEl.dataset.precinct), true;
-      const arenaEl = target.closest?.("[data-arena]");
+      const arenaEl = at("[data-arena]");
       if (arenaEl && onArena) return onArena(arenaEl.dataset.arena), true;
-      const parked = target.closest?.("[data-parked]");
+      const parked = at("[data-parked]");
       if (parked && onParked) return onParked(parked.dataset.parked), true;
-      const pick = target.closest?.("[data-choose]");
+      const pick = at("[data-choose]");
       if (pick) return onChoose(pick.dataset.fork, pick.dataset.choose), true;
-      const planet = target.closest?.("[data-stop]");
+      const planet = at("[data-stop]");
       if (planet) return onPlay(planet.dataset.stop), true;
-      const anomalyEl = target.closest?.("[data-anomaly]");
+      const anomalyEl = at("[data-anomaly]");
       if (anomalyEl) return onAnomaly(anomalyEl.dataset.anomaly), true;
-      const outpostEl = target.closest?.("[data-outpost]");
+      const outpostEl = at("[data-outpost]");
       if (outpostEl) return onOutpost(outpostEl.dataset.outpost), true;
-      const shopEl = target.closest?.("[data-shop]");
+      const shopEl = at("[data-shop]");
       if (shopEl) return onShop(shopEl.dataset.shop), true;
-      const sgEl = target.closest?.("[data-skullgate]");
+      const sgEl = at("[data-skullgate]");
       if (sgEl) return onSkullGate?.(sgEl.dataset.skullgate), true;
-      const portalEl = target.closest?.("[data-portal]");
+      const portalEl = at("[data-portal]");
       if (portalEl) return onPortal(portalEl.dataset.portal), true;
-      const chestEl = target.closest?.("[data-chest]");
+      const chestEl = at("[data-chest]");
       if (chestEl) return onChest(chestEl.dataset.chest), true;
-      const trap = target.closest?.(".trap[data-trap]");
+      const trap = at(".trap[data-trap]");
       if (trap) return onTrap(trap.dataset.trap), true;
-      const hub = target.closest?.("[data-minehub]");
+      const hub = at("[data-minehub]");
       if (hub) return onMine(Number(hub.dataset.minehub)), true;
       return false;
     }
