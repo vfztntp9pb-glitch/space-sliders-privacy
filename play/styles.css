@@ -6389,11 +6389,11 @@ body:not([data-portal="ios"]):not([data-portal="android"]) .lobby-code { display
   #shopSheet .station-purse { font-size: clamp(1rem, 2.6dvh, 1.5rem); }
   #shopSheet .station-purse svg { width: 1.4em; height: 1.4em; }
   #shopSheet .ship-strip { grid-column: 1; grid-row: 1; justify-self: center; margin-top: 1dvh; }
-  #shopSheet .ship-bay { grid-column: 1; grid-row: 2; align-self: end; translate: 0 -9dvh; justify-self: center; width: min(100%, 900px); margin: 0 0 2dvh; padding: 0; border: 0; background: none; box-shadow: none; }
-  #shopSheet .bay-stand { width: min(100%, calc(44dvh * 700 / 330), 660px); }
+  #shopSheet .ship-bay { grid-column: 1; grid-row: 2; align-self: end; justify-self: center; width: min(100%, 900px); margin: 0 0 2dvh; padding: 0; border: 0; background: none; box-shadow: none; }
+  #shopSheet .bay-stand { width: min(100%, calc(44dvh * 700 / 330), 660px); height: auto; aspect-ratio: 700 / 330; }
   #shopSheet .bay-ship { width: 100%; }
   #shopSheet .bay-ship .bay-stand img.bay-pedestal { width: 100%; height: auto; max-width: none; max-height: none; }
-  #shopSheet .bay-ship .bay-stand img.bay-craft { width: 64%; height: auto; max-width: none; max-height: none; }
+  #shopSheet .bay-ship .bay-stand img.bay-craft { width: 64%; height: auto; bottom: 58%; max-width: none; max-height: none; }
   #shopSheet .bay-words { display: grid; justify-items: center; gap: 0.6dvh; margin-top: 1dvh; padding: 1.2dvh 2vw; border-radius: 18px; background: rgba(8, 6, 20, 0.72); }
   #shopSheet .bay-words h3 { font-size: clamp(1.4rem, 4dvh, 2.4rem); }
   #shopSheet .bay-ship .bay-blurb { font-size: clamp(0.85rem, 1.9dvh, 1.1rem); max-width: 60ch; }
