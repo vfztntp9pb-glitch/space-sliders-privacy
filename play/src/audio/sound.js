@@ -158,6 +158,7 @@
   function createAudio() {
     let ctx = null;
     let comp, master, sfxBus, musicBus, noiseBuf;
+    let mutedAll = false;
     let sfxOn = true;
     let musicOn = true;
     let ducked = false;
@@ -174,7 +175,7 @@
       comp.attack.value = 0.004;
       comp.release.value = 0.2;
       master = ctx.createGain();
-      master.gain.value = 0.85;
+      master.gain.value = mutedAll ? 0 : 0.85;
       sfxBus = ctx.createGain();
       sfxBus.gain.value = sfxOn ? 1 : 0;
       musicBus = ctx.createGain();
@@ -700,6 +701,11 @@
           stopMusic();
           stopTracks();
         }
+      },
+      /** All sound off or back on (the portal's own mute button), whatever the game's settings say. */
+      setMuted(on) {
+        mutedAll = on;
+        if (master && ctx) master.gain.setTargetAtTime(on ? 0 : 0.85, ctx.currentTime, 0.05);
       },
       /** Quieter music while a menu or result card is open. */
       duck(on) {

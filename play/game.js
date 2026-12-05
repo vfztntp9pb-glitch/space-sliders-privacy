@@ -3526,6 +3526,14 @@
     } catch {
       /* storage unavailable (private mode): progress just isn't kept */
     }
+    // (CrazyGames: also in the player's CrazyGames account, through its SDK's data module)
+    if (text && window.__cgData) {
+      try {
+        window.__cgData.setItem(STORAGE_KEY, text);
+      } catch {
+        /* (the portal's store refused: the browser's copy stays) */
+      }
+    }
     // (the iPhone app: also in its own storage, which iOS never clears the way it may clear a web view's)
     if (Prefs && text) {
       clearTimeout(prefsTimer);
@@ -6125,6 +6133,32 @@
       try {
         if (!CG()) return false;
         await CG().init();
+        // the save in the player's CrazyGames account: a browser that has none (or less) takes it and starts again with it
+        const data = CG().data;
+        if (data) {
+          const cloud = data.getItem(STORAGE_KEY);
+          const local = localStorage.getItem(STORAGE_KEY);
+          const size = (t) => {
+            try {
+              return Object.keys(JSON.parse(t).done || {}).length + (JSON.parse(t).pathPoints || 0) / 1e6;
+            } catch {
+              return -1;
+            }
+          };
+          if (cloud && cloud !== local && size(cloud) > size(local) && !sessionStorage.getItem("space-sliders.cgLoaded")) {
+            localStorage.setItem(STORAGE_KEY, cloud);
+            sessionStorage.setItem("space-sliders.cgLoaded", "1");
+            sessionStorage.setItem("space-sliders.skipSplash", "1");
+            location.reload();
+            return false;
+          }
+          window.__cgData = data;
+          if (local && local !== cloud) data.setItem(STORAGE_KEY, local);
+        }
+        // the portal's mute button (its own settings): the game's sound follows it
+        const mute = (st) => st && typeof st.muteAudio === "boolean" && sound.setMuted?.(st.muteAudio);
+        mute(CG().game.settings);
+        CG().game.addSettingsChangeListener?.(mute);
         return true;
       } catch (err) {
         console.error(err);
