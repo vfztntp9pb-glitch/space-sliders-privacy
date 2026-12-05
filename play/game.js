@@ -6213,7 +6213,16 @@
   document.body.classList.toggle("no-ads", !adsPossible());
   document.body.classList.toggle("no-pay", !paymentsPossible());
   // the portals want to know when the game is ready and when someone is playing
-  if (PORTAL === "crazygames") startCrazyGames().then((ok) => ok && CG().game.loadingStop?.());
+  // (CrazyGames measures the loading from its start to its end: the start as soon as the SDK answers, the end
+  // once the page and its pictures are in)
+  if (PORTAL === "crazygames")
+    startCrazyGames().then((ok) => {
+      if (!ok) return;
+      CG().game.loadingStart?.();
+      const done = () => setTimeout(() => CG().game.loadingStop?.(), 300);
+      if (document.readyState === "complete") done();
+      else addEventListener("load", done, { once: true });
+    });
   if (PORTAL === "poki" && window.PokiSDK) window.PokiSDK.init().then(() => window.PokiSDK.gameLoadingFinished()).catch(() => {});
   function gameplayOn(on) {
     try {
